@@ -25,7 +25,12 @@ public sealed class Parts(HttpClient? http = null, Download[]? list = null)
         new(Llama + "llama-b13435-bin-win-cuda-13.5-x64.zip", 230106910, "87fbc108d57e6aad439463efa6d1753702eae45fecbca133616247e5b6737dde", "bin/llama", "bin/llama/llama-server.exe"),
         new(Llama + "cudart-llama-bin-win-cuda-13.5-x64.zip", 426314199, "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba", "bin/llama", "bin/llama/cublas64_13.dll"),
     ];
-    public const string Large = "llm/gemma-4-12b-it-qat-q4_0.gguf", Medium = "llm/gemma-4-E4B_q4_0-it.gguf", Small = "llm/gemma-4-E2B_q4_0-it.gguf";
+    /// <summary>The same runner built for the processor only, for a PC without an NVIDIA card.</summary>
+    static readonly Piece[] CpuRunner =
+    [
+        new(Llama + "llama-b13435-bin-win-cpu-x64.zip", 27614131, "370cb8d2d0c1735a5fb83eec6d4a6916f39566b9fbb864baee9f0d409b47189c", "bin/llama-cpu", "bin/llama-cpu/llama-server.exe"),
+    ];
+    public const string Large = "llm/gemma-4-12b-it-qat-q4_0.gguf", Medium = "llm/gemma-4-E4B_q4_0-it.gguf", Small = "llm/gemma-4-E2B_q4_0-it.gguf", Tiny = "llm/qwen2.5-0.5b-instruct-q4_k_m.gguf";
     public static readonly Download[] Standard =
     [
         new("voice", "Offline voice", "Speaks English and Hindi without the internet. Runs on the processor.", "", [new(GH + "/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2", 349886476, "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4", "audio", "audio/kokoro-multi-lang-v1_0/model.onnx")]),
@@ -34,6 +39,7 @@ public sealed class Parts(HttpClient? http = null, Download[]? list = null)
             new(HF + "/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin", 574041195, "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2", "asr/ggml-large-v3-turbo-q5_0.bin"),
             new(GH + "/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-win-cuda-12.4.0-x64.zip", 735571214, "34f872ce724ca1ff0a4afca481853e5ee74250f8cb22153e499f953562846039", "bin/whisper", "bin/whisper/Release/whisper-server.exe"),
         ], 4),
+        new("mind.tiny", "Offline AI, tiny", "Qwen2.5 0.5B. Runs on the processor, with no NVIDIA card needed.", "Slower than the others, and makes more mistakes.", [.. CpuRunner, new(HF + "/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf", 491400032, "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db", Tiny)]),
         new("mind.small", "Offline AI, small", "Gemma 4 E2B. For simple requests; it makes more mistakes.", "An NVIDIA card with 6 GB.", [.. Runner, new(HF + "/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/main/gemma-4-E2B_q4_0-it.gguf", 3349516256, "fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634", Small)], 6),
         new("mind.medium", "Offline AI, medium", "Gemma 4 E4B. A middle way.", "An NVIDIA card with 8 GB.", [.. Runner, new(HF + "/google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/main/gemma-4-E4B_q4_0-it.gguf", 5154941280, "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee", Medium)], 8),
         new("mind.large", "Offline AI, large", "Gemma 4 12B, the one ITACHI was built and tested with.", "An NVIDIA card with 12 GB or more.", [.. Runner, new(HF + "/google/gemma-4-12B-it-qat-q4_0-gguf/resolve/main/gemma-4-12b-it-qat-q4_0.gguf", 6975879296, "93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b", Large)], 12),

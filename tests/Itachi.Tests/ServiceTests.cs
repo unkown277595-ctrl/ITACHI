@@ -108,6 +108,38 @@ public class ServiceTests : IDisposable
         _mind.Use("press", new { name = "Publish" }).Say("Shall I?"); await Ask("get this thing ready to go out whenever"); k.Dispose(); k = Make(_mind); Assert.Contains("before I restarted", (await Ask("yes")).Text); Assert.DoesNotContain(k.Guardian.History(), h => h.Phase is "verified" or "done-unverified");
     }
 
+    [Fact] public void Blender_scripts_need_approval_and_names_are_safe()
+    {
+        Assert.Equal("chair", Blender.SafeName("../chair")); Assert.Equal("my model", Blender.SafeName("my   model")); Assert.Equal("model", Blender.SafeName("..."));
+        var d = k.Guardian.Evaluate(new ActionRequest("blender.run", new { name = "chair" }, Origin.Model, "build a chair model", "Create chair.blend in Blender"));
+        Assert.Equal(Verdict.Ask, d.Verdict); Assert.Contains("Blender", Capabilities.All["blender.run"].What);
+    }
+
+    [Fact] public void Rea_results_are_shortened_for_the_screen()
+    {
+        Assert.Contains("provider", Rea.Compact("{\"code\":\"provider_unavailable\",\"message\":\"No analysis tool is set up.\",\"remediation\":{\"action\":\"Install Ghidra.\"}}", "analyze"));
+        var ok = Rea.Compact("{\"summary\":{\"normalized_result\":{\"kind\":\"summary\",\"answer\":42}},\"evidence_bundle\":{\"big\":true}}", "inspect-artifact");
+        Assert.Contains("\"answer\":42", ok); Assert.DoesNotContain("evidence_bundle", ok);
+        Assert.Contains("shortened", Rea.Compact("{\"normalized_result\":{\"x\":\"" + new string('a', 7000) + "\"}}", "inspect-artifact"));
+    }
+
+    [Fact] public async Task Reverse_engineering_reads_a_file_without_running_it()
+    {
+        k.Settings.Set("files.folders", _dir, Origin.Owner);
+        var sample = Path.Combine(_dir, "notes.txt"); await File.WriteAllTextAsync(sample, "alpha marker string for the reverse test");
+        var a = await Reverse.Analyze(sample); Assert.Contains("SHA-256", a.Text); Assert.Contains("text file", a.Text); Assert.Contains("alpha marker string", a.Text);
+        var r = await Ask("reverse engineer " + sample); Assert.Equal("reverse", r.Intent); Assert.Contains("notes.txt", r.Text); Assert.NotNull(r.Scene);
+        var pe = await Reverse.Analyze(typeof(ServiceTests).Assembly.Location); Assert.Contains("Windows", pe.Text); Assert.Contains("PE", pe.Text); Assert.Contains("Sections:", pe.Text); Assert.Contains("Imports", pe.Text); Assert.Contains(".NET assembly: Itachi.Tests", pe.Text); Assert.Contains("Types:", pe.Text);
+    }
+
+    [Fact] public async Task Pilot_mode_drives_the_agent_loop_until_it_is_switched_off()
+    {
+        Assert.Contains("Pilot mode is on", (await Ask("pilot mode")).Text); Assert.True(k.Assistant.Pilot); Assert.Equal(0, _mind.Calls);
+        _mind.Use("plan_read", new { }).Say("Done."); var r = await Ask("sort out the lighting for my desk"); Assert.Equal("Done.", r.Text); Assert.Equal("pilot", r.Intent); Assert.Equal(2, _mind.Calls);
+        _mind.Use("plan_read", new { }).Say("Opened it."); r = await Ask("pilot mode. open calculator and add 12 and 30"); Assert.Equal("Opened it.", r.Text); Assert.Contains("open calculator and add 12 and 30", _mind.Saw[^1]); Assert.DoesNotContain("pilot mode. open calculator", _mind.Saw[^1]); Assert.True(k.Assistant.Pilot);
+        Assert.Contains("is off", (await Ask("pilot mode off")).Text); Assert.False(k.Assistant.Pilot);
+    }
+
     [Fact] public async Task Stop_interrupts_a_running_thought()
     {
         var gate = new TaskCompletionSource(); var slow = new Slow(gate); k.Dispose(); k = Make(slow); var running = Ask("write something long and thoughtful about lenses"); await gate.Task; Assert.Equal("Stopped.", (await Ask("stop")).Text); Assert.Equal("Stopped.", (await running.WaitAsync(TimeSpan.FromSeconds(3))).Text);

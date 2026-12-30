@@ -36,23 +36,26 @@ static class Leash
     public static void Hold(Process p) => AssignProcessToJobObject(Job, p.Handle);
 }
 
-/// <summary>Gemma on this PC's own GPU, through llama.cpp. Loaded when first needed, unloads its memory when idle, and leaves entirely for games and recordings.</summary>
+/// <summary>Gemma or a smaller model on this PC, through llama.cpp. Uses the NVIDIA card when there is one, and the processor otherwise. Loaded when first needed, unloads its memory when idle, and leaves entirely for games and recordings.</summary>
 public sealed class LocalMind(Settings settings) : IMind, IDisposable
 {
     readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(6) }; readonly SemaphoreSlim _gate = new(1); readonly string _key = Ids.New("k"); Process? _p; int _port; long _used;
     public string Id => "local";
     public bool Private => true;
-    static string Exe => Path.Combine(Paths.Models, "bin", "llama", "llama-server.exe");
+    static string Cuda => Path.Combine(Paths.Models, "bin", "llama", "llama-server.exe");
+    static string Cpu => Path.Combine(Paths.Models, "bin", "llama-cpu", "llama-server.exe");
+    /// <summary>The NVIDIA build when an NVIDIA card is here, else the build for the processor.</summary>
+    static (string Exe, bool Cuda) Runtime() => Parts.Gpu.Value != null && File.Exists(Cuda) ? (Cuda, true) : File.Exists(Cpu) ? (Cpu, false) : (Cuda, true);
     /// <summary>On a hard disk the first load after a restart takes about a minute, so the owner may keep the file on a faster drive.</summary>
     string Model => settings.Get("mind.path") is { Length: > 0 } own && File.Exists(own) ? own : Installed(settings.Get("mind.size")) ?? Path.Combine(Paths.Models, Parts.Large);
     /// <summary>The size the owner chose, or the largest that is here.</summary>
-    static string? Installed(string? size) => new[] { size switch { "small" => Parts.Small, "medium" => Parts.Medium, _ => Parts.Large }, Parts.Large, Parts.Medium, Parts.Small }.Select(p => Path.Combine(Paths.Models, p)).FirstOrDefault(File.Exists);
+    static string? Installed(string? size) => new[] { size switch { "tiny" => Parts.Tiny, "small" => Parts.Small, "medium" => Parts.Medium, _ => Parts.Large }, Parts.Large, Parts.Medium, Parts.Small, Parts.Tiny }.Select(p => Path.Combine(Paths.Models, p)).FirstOrDefault(File.Exists);
     /// <summary>Lets go of the loaded model, so that a changed choice takes effect with the next question.</summary>
     public void Reload() => Stop();
     public event Action? Loading;
     /// <summary>Loading right now, which the owner should hear about rather than wonder.</summary>
     public bool Starting { get; private set; }
-    public bool Available => settings.Flag("mind.local", true) && File.Exists(Exe) && File.Exists(Model);
+    public bool Available => settings.Flag("mind.local", true) && File.Exists(Runtime().Exe) && File.Exists(Model);
     public bool Running => _p is { HasExited: false };
     public string? Suspended { get; private set; }
     public double? LoadMs { get; private set; }
@@ -65,8 +68,8 @@ public sealed class LocalMind(Settings settings) : IMind, IDisposable
         {
             Volatile.Write(ref _used, Environment.TickCount64); if (Running) return; if (!Available) throw new InvalidOperationException("The local model isn't installed."); Starting = true; Loading?.Invoke();
             var l = new TcpListener(System.Net.IPAddress.Loopback, 0); l.Start(); _port = ((System.Net.IPEndPoint)l.LocalEndpoint).Port; l.Stop(); var w = Stopwatch.StartNew();
-            var i = new ProcessStartInfo(Exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(Exe)!, RedirectStandardError = true, RedirectStandardOutput = true };
-            foreach (var a in new[] { "-m", Model, "-ngl", "99", "-c", ((int)settings.Number("mind.context", 16384)).ToString(), "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0", "-np", "1", "--cache-ram", "0", "--sleep-idle-seconds", ((int)Profile.Sleep(settings)).ToString(), "--host", "127.0.0.1", "--port", _port.ToString(), "--jinja", "--no-webui" }) i.ArgumentList.Add(a);
+            var (exe, cuda) = Runtime(); var i = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe)!, RedirectStandardError = true, RedirectStandardOutput = true };
+            foreach (var a in new[] { "-m", Model, "-ngl", cuda ? "99" : "0", "-c", ((int)settings.Number("mind.context", 16384)).ToString(), "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0", "-np", "1", "--cache-ram", "0", "--sleep-idle-seconds", ((int)Profile.Sleep(settings)).ToString(), "--host", "127.0.0.1", "--port", _port.ToString(), "--jinja", "--no-webui" }) i.ArgumentList.Add(a);
             i.Environment["LLAMA_API_KEY"] = _key; // other programs on this PC can't use it
             _p = Process.Start(i)!; Leash.Hold(_p); _p.PriorityClass = ProcessPriorityClass.BelowNormal; _p.ErrorDataReceived += (_, _) => { }; _p.OutputDataReceived += (_, _) => { }; _p.BeginErrorReadLine(); _p.BeginOutputReadLine();
             while (w.Elapsed < TimeSpan.FromMinutes(4))

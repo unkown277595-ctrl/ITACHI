@@ -26,11 +26,33 @@ public sealed partial class Assistant(Kernel k)
     /// <summary>Stops thinking and speaking at once. Used by "stop", barge-in and the emergency key.</summary>
     public void Interrupt() { _run.Cancel(); k.Voice?.Hush(); k.Core("cut"); }
 
+    /// <summary>On while the owner wants ITACHI to drive the PC: every request goes to the tool loop, which looks, clicks, scrolls and types step by step until the job is done.</summary>
+    public bool Pilot { get; private set; }
+
+    static readonly Regex PilotSwitch = new(@"^\s*(?:hey\s+|ok(?:ay)?\s+|please\s+)?(?:itachi[\s,]+)?pilot(?:\s+mode)?(?:\s+(?<state>on|off|start|stop|enable|disable))?[.!]*\s*$", RegexOptions.IgnoreCase);
+    static readonly Regex PilotLead = new(@"^\s*(?:hey\s+|ok(?:ay)?\s+|please\s+)?(?:itachi[\s,]+)?pilot(?:\s+mode)?[\s.,:!-]+(?<task>\S.*)$", RegexOptions.IgnoreCase);
+
+    /// <summary>Reads "pilot mode", "pilot mode off" and "pilot mode. <job>". Anything else is left alone.</summary>
+    static (string Kind, string Text) PilotSaid(string t)
+    {
+        var m = PilotSwitch.Match(t);
+        if (m.Success) { var s = m.Groups["state"].Value.ToLowerInvariant(); return s is "off" or "stop" or "disable" ? ("off", "") : ("on", ""); }
+        m = PilotLead.Match(t); if (m.Success) return ("task", m.Groups["task"].Value.Trim());
+        return ("", t);
+    }
+
     public async Task<Reply> Ask(string text, string via = "typed", bool speak = true, CancellationToken outer = default)
     {
         var w = Stopwatch.StartNew(); var lang = Router.Language(text); 
         // What a window fetches for itself was never said by anyone, so it stays out of the conversation the model remembers.
         var said = via != "screen"; if (said) k.Db.Exec("INSERT INTO turns(at,who,text,lang,session) VALUES($now,'owner',$text,$lang,$via)", new { now = k.Clock.Now, text, lang, via });
+        // Pilot mode: "pilot mode" switches it on, "pilot mode off" switches it off, and "pilot mode. <job>" does both.
+        if (said) {
+            var pilot = PilotSaid(text);
+            if (pilot.Kind == "off") { Pilot = false; k.Mood("idle"); return new(L(lang, "Pilot mode is off.", "Pilot mode band hai.", "पायलट मोड बंद है।"), null, lang, "pilot", Ms: w.Elapsed.TotalMilliseconds); }
+            if (pilot.Kind == "on") { Pilot = true; k.Mood("idle"); return new(L(lang, "Pilot mode is on. Tell me what to do, and I'll look at the screen, click, scroll and type for you. I ask before anything that sends, pays or deletes. Say stop to pause me, or “pilot mode off” to leave.", "Pilot mode chal raha hai. Boliye kya karna hai; main screen dekhkar click, scroll aur type karunga. Bhejne, paise ya delete se pehle poochhunga. Rokne ke liye “stop”, band karne ke liye “pilot mode off” boliye.", "पायलट मोड चालू है। बताइए क्या करना है; मैं स्क्रीन देखकर क्लिक, स्क्रॉल और टाइप करूँगा। भेजने, पैसे या डिलीट से पहले पूछूँगा। रोकने के लिए “stop”, बंद करने के लिए “pilot mode off” कहिए।"), null, lang, "pilot", Ms: w.Elapsed.TotalMilliseconds); }
+            if (pilot.Kind == "task") { Pilot = true; text = pilot.Text; }
+        }
         // With the explainer open, "next tab" or a tab's name means that window.
         if (said && k.Explainer.Wanted(text) is { } at && k.Voice != null) { k.Explainer.Point(at.Tab, at.Card); _ = k.Voice.Tour(at, lang); return new("", null, lang, "guide", Ms: w.Elapsed.TotalMilliseconds); }
         var i = k.Workflows.Read(text); var many = i == null ? Router.Several(text) : null; i ??= many == null ? Router.Read(text) : null; Reply r;
@@ -38,6 +60,8 @@ public sealed partial class Assistant(Kernel k)
         if (i == null && k.Guardian.Pending().Count > 0) { var t = text.Trim().TrimEnd('.', '!', '।').ToLowerInvariant(); if (Regex.IsMatch(t, @"^(yes|yeah|yep|yes please|go ahead|do it|haan|ha|ji|haan ji|kar do|ठीक है|हाँ|हां|जी|कर दो)$")) i = new("approve", lang, []); else if (Regex.IsMatch(t, @"^(no|nope|don't|do not|no thanks|nahi|nahin|mat karo|rehne do|नहीं|मत करो|रहने दो)$")) i = new("decline", lang, []); }
         // Stopping must never wait its turn.
         if (i?.Name == "stop") { Interrupt(); k.Pipe.Broadcast("clear"); r = new(L(lang, "Stopped.", "Ruk gaya.", "रुक गया।"), null, lang, "stop", Ms: w.Elapsed.TotalMilliseconds); k.Mood("idle"); return r; }
+        // In Pilot mode the tool loop drives the whole request, except a yes or no to a waiting question.
+        if (Pilot && i?.Name is not ("approve" or "decline")) { i = null; many = null; }
         await _turn.WaitAsync(outer);
         try
         {
@@ -366,7 +390,8 @@ public sealed partial class Assistant(Kernel k)
     /// <summary>What the owner wrote about themself in settings.</summary>
     public string About => k.Settings.Get("about") is { Length: > 0 } a ? ": " + a.Trim().TrimEnd('.') : "";
 
-    string Persona(string lang, bool deep) => $"""
+    string Persona(string lang, bool deep, bool pilot = false) => $"""
+        {(pilot ? "Pilot mode is on: you are driving this PC for the owner. Work step by step. Open or bring up the app you need, call screen_look to see it, then press, scroll or type_text. After each press or scroll that changes the screen, call screen_look again before the next step. Reuse the windows and tabs that are already open. Keep going until the whole request is done. If something fails or you are unsure, stop and say what happened. Some presses wait for the owner's yes; if a tool says it is waiting for approval, tell them and stop.\n" : "")}
         You are ITACHI, the personal intelligence system of one person{About}. Calm, precise, quietly witty when the moment is light, never servile, never flattering. Address them as "{Sir}" at most once.
         Reply in {(lang == "hi" ? "Hindi in Devanagari" : lang == "hinglish" ? "natural Hinglish in Latin letters" : "English")}, matching how they spoke.
         Begin with the answer or recommendation itself, as a short sentence, then the reasons.
@@ -408,14 +433,15 @@ public sealed partial class Assistant(Kernel k)
 
     async Task<Reply> Deep(string text, string lang, CancellationToken c)
     {
-        if (!k.Cortex.Available()) return new(L(lang, "That needs my thinking model, and none is available right now. You can set one up in settings, under AI. Direct commands still work.", "Iske liye thinking model chahiye, jo abhi available nahi hai. Seedhe commands chalenge.", "इसके लिए सोचने वाला मॉडल चाहिए, जो अभी उपलब्ध नहीं है।"), null, lang);
+        var pilot = Pilot;
+        if (!k.Cortex.Available()) return new(pilot ? L(lang, "Pilot mode needs my thinking model, and none is available right now. You can set one up in settings, under AI. Direct commands still work.", "Pilot mode ke liye thinking model chahiye, jo abhi available nahi hai. Settings, AI mein set kijiye. Seedhe commands chalenge.", "पायलट मोड के लिए सोचने वाला मॉडल चाहिए, जो अभी उपलब्ध नहीं है। सेटिंग्स, AI में सेट कीजिए। सीधे कमांड चलेंगे।") : L(lang, "That needs my thinking model, and none is available right now. You can set one up in settings, under AI. Direct commands still work.", "Iske liye thinking model chahiye, jo abhi available nahi hai. Seedhe commands chalenge.", "इसके लिए सोचने वाला मॉडल चाहिए, जो अभी उपलब्ध नहीं है।"), null, lang);
         if (Regex.IsMatch(text, @"\b(research|deep dive|investigate)\b", RegexOptions.IgnoreCase) && NeedsDepth(text + " research")) return await Research.Topic(k, text, lang, c);
-        var deep = Mangekyo || NeedsDepth(text); var run = new Run { Words = text }; run.Seen(text); if (deep) k.Core("deep", "Thinking it through"); var opened = deep; string? ask = null; Scene? shown = null;
+        var deep = Mangekyo || pilot || NeedsDepth(text); var run = new Run { Words = text }; run.Seen(text); if (deep) k.Core("deep", "Thinking it through"); var opened = deep; string? ask = null; Scene? shown = null;
         var did = new List<string>(); var head = Title(text.Length > 64 ? text[..62].TrimEnd() + "…" : text); var tools = Tools.For(k, this, text, lang, run, (id, s) => { ask = id; shown = s; }, s => shown = s); var talk = Talk(); talk.Add(("user", Context(text, lang) + text));
-        Task<Thought> Think(bool must = false) => k.Cortex.Think(Persona(lang, deep), talk, must ? [.. tools, None] : tools, deep, run.Private, n =>
+        Task<Thought> Think(bool must = false) => k.Cortex.Think(Persona(lang, deep, pilot), talk, must ? [.. tools, None] : tools, deep, run.Private, n =>
         {
             var d = Tools.Doing(n); if (!opened) { opened = true; k.Core("open", d); } else k.Core("step", d); if (did.Count == 0 || did[^1] != d) did.Add(d); if (did.Count > 1) k.Steps(head, did, did.Count - 1);
-        }, c, taints: Tools.Outside, must: must);
+        }, c, maxSteps: pilot ? 24 : 10, taints: Tools.Outside, must: must);
         var thought = await Think();
         // "I'll remind you at 6:34" with no reminder behind it is worse than no answer. Nothing was done, so asking once more can't do anything twice.
         if (ask == null && run.Verified + run.Failed == 0 && Claims(thought.Text) && !Regex.IsMatch(text, @"^\s*(did|have|has|had|what|when|which|why|kya|क्या)\b", RegexOptions.IgnoreCase))
@@ -428,7 +454,7 @@ public sealed partial class Assistant(Kernel k)
         if (t.Length == 0) t = L(lang, "I worked on it but have nothing useful to say.", "Koshish ki, par kuch kaam ka nahi mila.", "कोशिश की, पर कुछ काम का नहीं मिला।");
         // Whatever the model says, the record of what really happened has the last word.
         if (ask == null && run.Failed > 0 && (!Admits(t) || run.Verified == 0 && Claims(t))) t = run.Verified == 0 ? L(lang, $"I couldn't do that. {run.Why}", $"Yeh nahi ho paya. {run.Why}", $"यह नहीं हो पाया। {run.Why}") : t + L(lang, $" One part didn't work: {run.Why}", $" Ek hissa nahi hua: {run.Why}", $" एक हिस्सा नहीं हुआ: {run.Why}");
-        if (ask == null && thought.Steps > 0 && run.Failed == 0 && run.Verified > 0) k.Sound("done"); return new(t, shown ?? (t.Length > 150 ? Read(t) : Note(t, s: 10)), lang, "deep", deep, ask);
+        if (ask == null && thought.Steps > 0 && run.Failed == 0 && run.Verified > 0) k.Sound("done"); return new(t, shown ?? (t.Length > 150 ? Read(t) : Note(t, s: 10)), lang, pilot ? "pilot" : "deep", deep, ask);
     }
 }
 

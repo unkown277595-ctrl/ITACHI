@@ -44,6 +44,8 @@ public sealed partial class Assistant
             case "youtube": return await Video(i, text, g, c);
             case "file.open": return await OpenFile(i, text, g, c);
             case "file.find": { var (hits, cut) = await Files.Find(k, i["name"]!, text, Described.Folder(text), c); return Found(hits, cut, i["name"]!, text, g); }
+            case "reverse": return await ReverseFile(i["path"]!, text, g, c);
+            case "rea": return await ReaFile(i["command"], i["path"]!, text, g, c);
             case "refer": return await Refer(i, g, c);
             case "continue":
                 if (k.Guardian.Halted) { k.Guardian.Resume(Origin.Owner); if (_left == null && _cut == null) return Say("I'm working again.", "Main wapas kaam par hoon.", "मैं फिर से काम पर हूँ।"); }
@@ -186,6 +188,55 @@ public sealed partial class Assistant
         }, c);
         if (f.Count == 0) return new(L(g, $"There's no {thing}{(day != null ? " from that day" : "")} where I looked.", $"Koi {thing} nahi mili.", "ऐसा कुछ नहीं मिला।"), null, g, Ok: false);
         Offer(f.Select(x => new Choice(x.Name, t => OpenPath(x.FullName, text, g, t)))); return await OpenPath(f[0].FullName, text, g, c);
+    }
+
+    /// <summary>Runs REA (Reverse Engineer Anything) on a file or app folder and shows its result. REA only reads the target.</summary>
+    async Task<Reply> ReaFile(string? command, string said, string text, string g, CancellationToken c)
+    {
+        var cmd = (command ?? "inspect").Trim().ToLowerInvariant().Replace('-', ' ') switch
+        {
+            "managed artifact" or "managed" => "inspect-managed-artifact", "managed members" or "members" => "inspect-managed-members", "go" => "inspect-go-binary",
+            "sqlite" => "inspect-sqlite-database", "javascript" or "js" => "analyze-javascript-application", "native" or "analyze" => "analyze", _ => "inspect-artifact",
+        };
+        var raw = said.Trim().Trim('"', '\'', '`').Trim(); if (raw.Length == 0) return new(L(g, "Which file should REA look at?", "REA kaunsi file dekhe?", "REA कौन सी फ़ाइल देखे?"), null, g, Ok: false);
+        string? path = null;
+        if (File.Exists(raw) || Directory.Exists(raw)) path = Path.GetFullPath(raw);
+        else
+        {
+            foreach (var root in Files.Roots(k)) { var p = Path.Combine(root, raw); if (File.Exists(p) || Directory.Exists(p)) { path = Path.GetFullPath(p); break; } }
+            if (path == null && cmd != "analyze-javascript-application") { var (hits, _) = await Files.Find(k, raw, null, null, c); path = hits.FirstOrDefault()?.File.FullName; }
+        }
+        if (path == null) return new(L(g, $"I can't find “{raw}”. Give me the full path, or the name of one in your folders.", $"“{raw}” nahi mila. Poora path dijiye.", $"“{raw}” नहीं मिला। पूरा पाथ दीजिए।"), null, g, Ok: false);
+        if (!Rea.Installed) return new(L(g, "REA is not installed on this PC. Run “npm install -g rea-agents” once, then try again.", "REA is PC par install nahi hai. Ek baar “npm install -g rea-agents” chalaiye.", "REA इस पीसी पर इंस्टॉल नहीं है। एक बार “npm install -g rea-agents” चलाइए।"), null, g, Ok: false);
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        try
+        {
+            var o = await Rea.Run(cmd, path, null, c); var failed = o.StartsWith("REA ", StringComparison.Ordinal) && o.Contains(" could not finish", StringComparison.Ordinal);
+            if (failed) return new(o, Note(o, "warn", 14), g, Ok: false);
+            var shown = o.Length > 4000 ? o[..4000] + "…" : o;
+            return new(L(g, $"REA {cmd} finished for {name}. The result is on screen.", $"{name} ke liye REA {cmd} ho gaya. Result screen par hai.", $"{name} के लिए REA {cmd} हो गया। परिणाम स्क्रीन पर है।"),
+                new("research", [new Headline(name, $"REA: {cmd}"), new Notice(shown)], "REA result. The file was not run. Full evidence is kept in data/rea.", 32), g, "rea");
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException or UnauthorizedAccessException) { var m = L(g, $"REA could not finish: {e.Message}", $"REA poori nahi hui: {e.Message}", $"REA पूरी नहीं हुई: {e.Message}"); return new(m, Note(m, "warn", 12), g, Ok: false); }
+    }
+
+    /// <summary>Reads a program or any file without running it, and shows what is inside: headers, sections, imports, .NET types and text.</summary>
+    async Task<Reply> ReverseFile(string said, string text, string g, CancellationToken c)
+    {
+        var raw = said.Trim().Trim('"', '\'', '`').Trim(); if (raw.Length == 0) return new(L(g, "Which file should I analyze?", "Kaunsi file analyze karun?", "कौन सी फ़ाइल का विश्लेषण करूँ?"), null, g, Ok: false);
+        string? path = null;
+        if (File.Exists(raw)) path = Path.GetFullPath(raw);
+        else
+        {
+            foreach (var root in Files.Roots(k)) { var p = Path.Combine(root, raw); if (File.Exists(p)) { path = Path.GetFullPath(p); break; } }
+            if (path == null) { var (hits, _) = await Files.Find(k, raw, null, null, c); path = hits.FirstOrDefault()?.File.FullName; }
+        }
+        if (path == null) return new(L(g, $"I can't find a file called {raw}. Give me the full path, or the name of one in your folders.", $"{raw} naam ki file nahi mili. Poora path dijiye.", $"{raw} नाम की फ़ाइल नहीं मिली। पूरा पाथ दीजिए।"), null, g, Ok: false);
+        Reverse.Result a;
+        try { a = await Task.Run(() => Reverse.Analyze(path, c), c); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { return new(L(g, $"I couldn't read {Path.GetFileName(path)}: {e.Message}", $"{Path.GetFileName(path)} padh nahi paya: {e.Message}", $"{Path.GetFileName(path)} पढ़ नहीं पाया: {e.Message}"), null, g, Ok: false); }
+        var scene = new Scene("research", [new Headline(a.Name), new Facts([.. a.Facts.Select(x => new FactItem(x.Label, x.Value))]), .. a.Highlights.Select(h => new Notice(h))], "Read only. The file was not run.", 32);
+        return new(a.Summary, scene, g, "reverse");
     }
 
     /// <summary>"Open the other one." It means something only while there was a choice a moment ago.</summary>

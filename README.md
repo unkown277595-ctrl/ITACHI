@@ -30,6 +30,10 @@ It is free and open source. You bring your own AI: an online service with your o
 - **Plans your day** around deadlines, and reminds you.
 - **Researches and explains** with sources, pictures and a guided tour.
 - **Works your PC**: opens apps and files, controls media, and presses buttons in other windows when you ask.
+- **Reverse engineering**: reads a program or any file without running it. It shows the file type, SHA-256, PE headers, sections, imports and exports, .NET types and methods, and readable text.
+- **Create 3D models in Blender**: ask for a model, such as “make a low-poly chair in Blender”. ITACHI writes a Blender Python script, asks for your OK, then runs Blender in the background. You get a `.blend` file and a `.glb` file in `Documents\ITACHI Models`.
+- **REA (Reverse Engineer Anything)**: say “rea” and a file path, and ITACHI runs the REA tool on it. REA inspects archives and installers, .NET types and members, Go programs, SQLite databases and JavaScript apps. Deeper native analysis (functions, decompiled code, references) needs Ghidra or IDA and an AI model to use the `rea` tool.
+- **Pilot mode**: say “pilot mode” and ITACHI drives the PC step by step. It looks at the window, then clicks, scrolls and types until the job is done. It asks first before anything that sends, posts, pays or deletes. Say “stop” to pause it, or “pilot mode off” to leave.
 - **Asks first** before anything that can't be undone, keeps a record of every action, and has an emergency stop.
 - **Your choice of AI**: Gemini, ChatGPT, Claude, OpenRouter, Groq, any server that speaks the OpenAI format, or a model on your own graphics card.
 
@@ -66,7 +70,7 @@ You need one of these. All are set under **Settings, AI**; type `settings` to IT
 
 Paste the key and press Enter. ITACHI checks it, picks a model, and you can choose another one. Keys are encrypted for your Windows account and are sent only to the service they belong to. **Never show a key in a video or a screenshot, and never put one in the source code.**
 
-Without the internet: **Settings, Offline** downloads a voice, speech recognition and an AI model. The last two need an NVIDIA card and the free [Microsoft Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe); that page tells you if yours is missing.
+Without the internet: **Settings, Offline** downloads a voice, speech recognition and an AI model. The tiny AI model also runs on the processor. Speech recognition and the other AI models need an NVIDIA card and the free [Microsoft Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe); that page tells you if yours is missing.
 
 ## Use it
 
@@ -79,7 +83,15 @@ Without the internet: **Settings, Offline** downloads a voice, speech recognitio
 | `Ctrl+Alt+Y` / `N` | yes or no when it asks for permission |
 | `Ctrl+Alt+End` | emergency stop, until you type `resume` |
 
-Things to try: "what's my plan today", "add a task: edit the video by Friday", "explain black holes visually", "open Notepad", "find my invoice", "remember that I film on Sundays". English, Hindi and Hinglish work.
+Things to try: "what's my plan today", "add a task: edit the video by Friday", "explain black holes visually", "open Notepad", "find my invoice", "remember that I film on Sundays", "pilot mode. Open Calculator and add 12 and 30", "reverse engineer C:\Users\me\Downloads\tool.exe", "rea C:\Users\me\Downloads\setup.exe". English, Hindi and Hinglish work.
+
+The reverse-engineering commands only read files. They never run them. Give a full path, or the name of a file in your own folders. From an AI chat, ITACHI only analyzes files in your own folders.
+
+The Blender tool needs Blender 4.5 LTS and an AI model that can write Blender Python (`bpy`) scripts. ITACHI runs the script inside Blender only; it never runs the script outside Blender. Each run waits for your approval. A script can take some time to write, and small offline models often make mistakes in it. The `.blend` opens in Blender, and the `.glb` works in many 3D viewers and game engines.
+
+REA is a separate, free, open-source tool from https://github.com/morluto/rea. Install it once with `npm install -g rea-agents`. ITACHI calls it through Node.js. REA saves its full evidence in `data/rea`. A short `rea` command accepts: `rea`, `rea native`, `rea managed`, `rea members`, `rea go`, `rea sqlite`, `rea javascript`, with a file or folder after them. For native functions, decompiled code, references and traces, use an AI chat and the `rea` tool. Those commands need Ghidra or IDA set up for REA. Without one, REA still identifies files and inspects archives, .NET, Go, SQLite and JavaScript targets.
+
+Pilot mode needs an AI model. It works up to 24 steps for one request. ITACHI stops the current press if you touch the mouse or keyboard. Press `Ctrl+Alt+End` to stop everything, then say or type `resume` to work again.
 
 ## Privacy
 
@@ -108,7 +120,7 @@ How it is put together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Connecting
 ## Known limits
 
 - Developed and tested on one Windows 11 PC. Windows 10 is supported by the code but has not been tested on a real one yet; reports are welcome.
-- The offline AI and hearing need an NVIDIA card. AMD and Intel cards aren't supported for those.
+- The offline AI and hearing use an NVIDIA card. Without one, only the tiny offline AI model works, slowly, on the processor. AMD and Intel cards aren't supported for those.
 - The small and medium offline models are offered but have had no real testing; the large one has.
 - Pressing buttons in other apps works best in ordinary Windows apps and sometimes misses.
 - FFmpeg is needed for cutting silence and making subtitles, and isn't included.
