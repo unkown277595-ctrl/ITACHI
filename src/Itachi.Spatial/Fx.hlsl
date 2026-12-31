@@ -1,6 +1,6 @@
 // Everything V2 draws. Colours are display-referred and premultiplied, because that is how the desktop compositor blends.
 // Units are pixels: x right, y down, z away from the viewer. z = 0 lands exactly on the pixel grid.
-cbuffer F : register(b0) { row_major float4x4 vp; float4 scr; float4 mood; };          // scr: w, h, time, scale   mood: advanced, sweep, original eye, eye distance
+cbuffer F : register(b0) { row_major float4x4 vp; float4 scr; float4 mood; float4 extra; };  // scr: w, h, time, scale   mood: advanced, sweep, original eye, eye distance   extra.x: Eternal Mangekyo
 cbuffer O : register(b1) { row_major float4x4 world; float4 col, a, b, c; };
 cbuffer H : register(b2) { float4 hist[24]; };                                          // the last 96 real sound levels, newest first
 Texture2D tex : register(t0); Texture2D tex2 : register(t1); SamplerState lin : register(s0);
@@ -14,7 +14,7 @@ I vs(V v) { I o; float4 w = mul(float4(v.p, 1), world); o.h = mul(w, vp); o.w = 
 float hash(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
 float noise(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); return lerp(lerp(hash(i), hash(i + float2(1, 0)), f.x), lerp(hash(i + float2(0, 1)), hash(i + 1), f.x), f.y); }
 float ease(float t) { t = saturate(t); return t * t * (3 - 2 * t); }
-float3 accent() { return lerp(CYAN, mood.z > .5 ? GOLD : CRIM, mood.x); }
+float3 accent() { return extra.x > .5 ? lerp(CYAN, float3(.74, .045, .055), mood.x) : lerp(CYAN, mood.z > .5 ? GOLD : CRIM, mood.x); }
 
 // ---- Machined titanium under two studio softboxes ----------------------------------------------------------------------
 float3 env(float3 r)
@@ -142,7 +142,32 @@ float lattice(float r, float th, Eye y)
     [unroll] for (int j = 0; j < 12; j++) { float g = y.on[j % 3]; float t = th - j * TAU / 12 + (1 - g) * 1.4; float l = max(abs(r * cos(t) - IN) - lerp(-.02, .017, g), open); d = min(d, l); float2 n = float2(r * sin(t), r * cos(t) - R * g); d = min(d, length(n) - lerp(-.02, .040, g) - .012 * y.m); }
     return min(d, abs(r - R) - lerp(-.02, .016, y.m));
 }
-float inkAt(float2 e, Eye y) { float r = length(e) / .945, th = atan2(e.x, -e.y) - y.ang; if (mood.z > .5) return lattice(r, th, y); return melt(marks(r, th, y.on), wheel(r, th), y.m); }
+float segDist(float2 p, float2 a, float2 b) { float2 pa = p - a, ba = b - a; float h = saturate(dot(pa, ba) / max(dot(ba, ba), 1e-6)); return length(pa - ba * h); }
+// The Eternal Mangekyo, like the reference drawing: a solid black centre with a thin ring, three arms that end in hollow rings,
+// and three thick outer blades hugging the rim. These are the black lines inside the eye.
+float eternal(float r, float th, float3 on)
+{
+    float g = saturate(on.x * 1.35); if (g < .02) return .3;
+    float2 P = float2(r * sin(th), r * cos(th));
+    float d = abs(r - .895) - .055;                 // thick outer black rim
+    d = min(d, r - .200);                           // solid black centre
+    d = min(d, abs(r - .300) - .018);               // thin ring around the centre
+    [unroll] for (int k = 0; k < 3; k++)
+    {
+        float a = k * TAU / 3 + .35;
+        float2 rc = float2(.615 * sin(a + .60), .615 * cos(a + .60));   // shoulder ring centre
+        d = min(d, abs(length(P - rc) - .160 * g) - .058 * g);           // hollow shoulder ring
+        float da = wrap(th - a - .60);
+        d = min(d, max(abs(r - .800) - .085 * g, (abs(da) - .60) * r)); // thick outer blade wrapping the ring
+        float ha = wrap(th - a - .82);
+        d = min(d, max(abs(r - .430) - .050 * g, (abs(ha) - .22) * r)); // curved arm from blade to ring
+        float2 b0 = float2(.800 * sin(a - .02), .800 * cos(a - .02));
+        float2 b1 = float2(.895 * sin(a - .08), .895 * cos(a - .08));
+        d = min(d, segDist(P, b0, b1) - .050 * g);                      // blade joins the rim
+    }
+    return d + (1 - g) * .07;
+}
+float inkAt(float2 e, Eye y) { float r = length(e) / .945, th = atan2(e.x, -e.y) - y.ang; if (extra.x > .5) return eternal(r, th, y.on); if (mood.z > .5) return lattice(r, th, y); return melt(marks(r, th, y.on), wheel(r, th), y.m); }
 float relief(float2 e, Eye y)
 {
     float r = length(e), z = -.30 * (1 - r * r); float hole = lerp(y.pupil, .212, y.red); z -= .20 * smoothstep(hole + .02, hole - .05, r) * (1 - y.m) ;
@@ -178,7 +203,8 @@ float4 ps_iris(I i) : SV_Target
             float sh = smoothstep(.05, -.05, inkAt(e + L.xy * .085, y)) * (1 - ink) * saturate(1 - b.w * 5);                                        // the raised marks throw a shadow on the bowl
             g *= (.52 + .72 * dif) * (1 - .62 * sh); g += float3(1, .16, .10) * exp(-pow((r - .50) / .20, 2)) * .16 * (1 - band); g = lerp(g, float3(.05, .003, .008), saturate(max(dial, scale_)) * .9);
             float3 metal = float3(.012, .004, .007) + float3(.07, .026, .030) * dif * dif + float3(1, .80, .78) * pow(saturate(dot(nn, H)), 90) * .30 + float3(1, .10, .08) * pow(1 - saturate(nn.z), 1.6) * .85;     // black, polished, edges catching the red around them
-            float hollow = smoothstep(.235, .20, r) * (1 - m); metal = lerp(metal, float3(.006, .001, .002), hollow); g = lerp(g, metal, ink);
+            if (extra.x > .5) metal = float3(.005, .002, .003) + float3(.038, .014, .018) * dif * dif + float3(1, .85, .83) * pow(saturate(dot(nn, H)), 90) * .34 + float3(.52, .035, .035) * pow(1 - saturate(nn.z), 1.6) * .30;   // Eternal Mangekyo: near-black polished lines, like ink with a fine edge light
+            float hollow = smoothstep(.235, .20, r) * (1 - m); metal = lerp(metal, float3(.004, .001, .002), hollow); g = lerp(g, metal, ink);
             float ge = .165 * ease((m - .72) / .28), gm = smoothstep(ge + w1, ge - w1, r) * step(.001, ge); g = lerp(g, float3(.95, .060, .055) * (.55 + .70 * dif) + pow(saturate(dot(nn, H)), 24) * .5, gm);
             g *= 1 + .18 * a.w; g += float3(1, .25, .18) * front * 1.4; k = lerp(k, g, red);
         }

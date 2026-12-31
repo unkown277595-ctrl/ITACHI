@@ -79,6 +79,12 @@ def mass(d, f, parts=9, rise=0.0, beat=.35, dark=1.1):
         for k in range(1, parts + 1):
             a = 1 / k ** dark * np.clip((u * (parts + 2) - (k - 2)) / 2, 0, 1); out[:, c] += a * (np.sin(ph * k + k * c * .9) + .7 * np.sin(ph * k * (1 + .0035 * (1 + c)) + 2 * np.pi * beat * k * tt * .3))
     return np.tanh(out * .55)
+def chant(d, f0, seed=0):
+    """A low, cold, wordless choir: a rich pulse shaped by vowel formants, so it sounds like a deep voice without any recording."""
+    tt = t(d); x = np.zeros(len(tt))
+    for k in range(1, 24): x += np.sin(2 * np.pi * f0 * k * tt + .3 * k * seed) / k
+    y = band(x, 240, 900, 2) + band(x, 650, 1300, 3) * .42 + band(x, 2100, 3100, 4) * .16
+    return y * np.minimum(1, tt / .07) * np.exp(-tt / (d * .48))
 def glass(f, d=.7, bright=1.0):
     tt = t(d); x = sum(np.sin(2 * np.pi * f * k * tt + i) * np.exp(-tt * (4.5 + 4 * i)) * a for i, (k, a) in enumerate([(1, 1), (2.01, .42), (2.99, .20 * bright), (4.1, .10 * bright), (5.43, .06 * bright)]))
     return x * np.minimum(1, tt / .003)
@@ -134,6 +140,21 @@ def advanced():
     d = 2.8; tail = mass(d, 61.74, 14, 0, 1.1, 1.05) * np.exp(-t(d) / .9)[:, None]; tr = 1 + .35 * np.sin(2 * np.pi * 7.5 * t(d))[:, None] * np.exp(-t(d) / .6)[:, None]; m.add(tail * tr, pk, .62)
     for k, f in enumerate([246.9, 293.7, 370.0, 493.9]): m.add(wide(glass(f, 2.4, 1), 6 + 5 * k), pk + .02 + .012 * k, .10)
     return room(m.b, 1.5, .22, 4200)
+def eternal():
+    """The Eternal Mangekyo: five times faster than the first, and colder. A low wordless choir rises, three blades lock, then the eye opens with a deep toll, a growl and three falling rings."""
+    c = CUE["deepen"]; r = 5.0; un, cg, sp, pk = c["unlock"] / r, [x / r for x in c["cage"]], c["spin"] / r, c["peak"] / r; m = Mix(2.8)
+    d = pk; m.add(mass(d, 27.5, 16, 18, .7, .82) * (t(d)[:, None] / d) ** 2.0, 0, .62); m.add(air(d, 140, 7200, .99, .5), 0, .34); m.add(grain(d, 120, 1600, 7000, 310), 0, .10); m.add(chant(d, 55.0, 3) * (t(d) / d) ** 1.8, 0, .40)
+    m.add(latch(230, .45, 1.0, 300), un - .02, .72)
+    for i, at in enumerate(cg): m.add(air(.12, 600 + 130 * i, 3000 + 260 * i, .9), at - .105, .18, [-.6, .6, 0][i]); m.add(latch([186, 208, 247][i], .55, 1.15, 310 + 3 * i), at - .02, [.64, .72, .84][i], [-.45, .45, 0][i]); m.add(weight(105, 38, .45, .05, 1.9), at, .55); m.add(wide(glass([174.6, 207.7, 261.6][i], .9, .8), 5), at, .10)
+    d = pk - sp; m.add(servo(d, 100, 700, 320) * (t(d) / d) ** .8, sp, .18)
+    for k in range(1, 19): at = sp + (k / 18) ** (1 / 2.0) * (pk - sp); m.add(air(.05, 600 + 210 * k, 2600 + 300 * k, .7), at - .03, .085 + .012 * k, (-1) ** k * .65)
+    m.b[int((pk - .022) * SR):int(pk * SR)] *= .07
+    m.add(weight(240, 24.5, 2.0, .09, 3.6), pk, 1.34); m.add(band(noise(1.4), 35, 900) * np.exp(-t(1.4) / .22), pk, .66); m.add(band(noise(.30), 1800, 9000) * np.exp(-t(.30) / .045), pk, .26); m.add(latch(176, 1.1, 1.6, 330), pk - .02, .88)
+    d = 2.0; tail = mass(d, 41.2, 16, 0, 1.2, .95) * np.exp(-t(d) / .70)[:, None]; m.add(tail, pk, .66); m.add(chant(1.6, 41.2, 7), pk, .46)
+    m.add(band(noise(1.2), 60, 380) * np.exp(-t(1.2) / .35) * (1 + .5 * np.sin(2 * np.pi * 6.5 * t(1.2))), pk, .22)
+    for k, at in enumerate([.05, .10, .15]): m.add(air(.18, 2200 - 420 * k, 320 - 60 * k, .5, .8), pk + at, .18 - .03 * k); m.add(weight(150 - 18 * k, 37, .38, .05, 2.0), pk + at, .34 - .05 * k)
+    for k, f in enumerate([174.6, 207.7, 261.6, 349.2]): m.add(wide(glass(f, 1.8, .8), 5 + 4 * k), pk + .015 + .010 * k, .09)
+    return room(m.b, 1.7, .25, 3800)
 def shift():
     m = Mix(2.0); d = .7; m.add(mass(d, 49, 12, 12, .6) * (t(d)[:, None] / d) ** 1.5, 0, .6); m.add(air(d, 260, 5200, .96), 0, .34); m.add(latch(290, .7, 1.1, 130), d - .026, .7); m.add(weight(190, 38.9, 1.1, .07, 2.4), d, 1.0); m.add(wide(glass(293.7, 1.1)), d, .12); m.add(wide(glass(349.2, 1.1)), d + .01, .10); return room(m.b, 1.0, .18, 4600)
 def lattice():
@@ -172,7 +193,7 @@ def shutdown():
     m.add(latch(220, 1.0, 1.3, 290), 1.20, .85); m.add(weight(100, 32.7, 1.1, .12), 1.22, .9); return room(m.b, 1.1, .2)
 
 
-SET = dict(startup=(startup, .90, 1.5), panel=(panel, .62, None), activate=(activate, .68, None), advanced=(advanced, .95, 1.7), shift=(shift, .85, 1.3), lattice=(lattice, .85, 1.3), relax=(relax, .62, None), wake=(wake, .50, None), listen=(listen, .42, None), task=(task, .55, None),
+SET = dict(startup=(startup, .90, 1.5), panel=(panel, .62, None), activate=(activate, .68, None), advanced=(advanced, .95, 1.7), eternal=(eternal, .98, 1.8), shift=(shift, .85, 1.3), lattice=(lattice, .85, 1.3), relax=(relax, .62, None), wake=(wake, .50, None), listen=(listen, .42, None), task=(task, .55, None),
            reveal=(reveal, .50, None), cursor=(cursor, .26, None), tick=(tick, .30, None), research=(research, .55, None), done=(done, .58, None), warning=(warning, .62, None), dismiss=(dismiss, .40, None), shutdown=(shutdown, .80, 1.2))
 if __name__ == "__main__":
     for name in sys.argv[1:] or SET: f, p, l = SET[name]; save(name, f(), p, l)

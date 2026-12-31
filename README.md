@@ -35,6 +35,8 @@ It is free and open source. You bring your own AI: an online service with your o
 - **REA (Reverse Engineer Anything)**: say “rea” and a file path, and ITACHI runs the REA tool on it. REA inspects archives and installers, .NET types and members, Go programs, SQLite databases and JavaScript apps. Deeper native analysis (functions, decompiled code, references) needs Ghidra or IDA and an AI model to use the `rea` tool.
 - **Pilot mode**: say “pilot mode” and ITACHI drives the PC step by step. It looks at the window, then clicks, scrolls and types until the job is done. It asks first before anything that sends, posts, pays or deletes. Say “stop” to pause it, or “pilot mode off” to leave.
 - **Asks first** before anything that can't be undone, keeps a record of every action, and has an emergency stop.
+- **On and off**: say or type “Itachi Off” and ITACHI hides and stays quiet. Say “Itachi On” and it comes back. The same switch is in Settings, under Behaviour.
+- **Clean the C: drive**: ITACHI can list your installed apps and open any of them by name. It can also clean old temporary files from the C: drive and empty the Recycle Bin. It never touches documents, photos, downloads or installed programs, and you approve each clean first. Settings, Behaviour has the switch.
 - **Your choice of AI**: Gemini, ChatGPT, Claude, OpenRouter, Groq, any server that speaks the OpenAI format, or a model on your own graphics card.
 
 | Research with its sources | Deep focus, the original eye |
@@ -109,7 +111,7 @@ bash scripts/get-models.sh small   # three small voice models, about 20 MB
 ./test.sh                          # runs the tests
 ```
 
-A copy built this way keeps its data in its own `data` folder. To make the installer, in PowerShell 7:
+A copy built this way keeps its data in its own `data` folder. To remove it, run `.\uninstall.ps1` in PowerShell. It stops ITACHI and removes its shortcuts. Run `.\uninstall.ps1 -All` to also delete the built files, the models and your data. To make the installer, in PowerShell 7:
 
 ```powershell
 ./scripts/package.ps1

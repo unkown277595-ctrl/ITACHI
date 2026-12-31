@@ -25,6 +25,9 @@ public class SightTests : IDisposable
     [InlineData("activate sharingan", true)]
     [InlineData("sharingan mode on karo", true)]
     [InlineData("apna mangekyu sharingan chalu kar", true)]
+    [InlineData("eternal mangekyou sharingan activate", true)]
+    [InlineData("Eternal Mangekyo Sharingan activate", true)]
+    [InlineData("eternal mangekyou sharingan off", false)]
     [InlineData("मांगेक्यू शारिंगान मोड ऑन कर", true)]
     [InlineData("मांगे क्यों शारिंगन मोड ऑन", true)]
     [InlineData("शारिंगन ऑन करो", true)]
@@ -44,8 +47,17 @@ public class SightTests : IDisposable
 
     [Fact] public async Task The_Sharingan_stays_on_until_it_is_switched_off_and_no_model_is_asked()
     {
-        var r = await k.Assistant.Ask("mangekyou sharingan mode on", "cli", false); Assert.True(r.Ok); Assert.Equal("sharingan", r.Intent); Assert.True(k.Assistant.Mangekyo);
+        var r = await k.Assistant.Ask("mangekyou sharingan mode on", "cli", false); Assert.True(r.Ok); Assert.Equal("sharingan", r.Intent); Assert.True(k.Assistant.Mangekyo); Assert.False(k.Assistant.Eternal);
         await k.Assistant.Ask("sharingan off", "cli", false); Assert.False(k.Assistant.Mangekyo); Assert.Equal(0, _mind.Calls);
+    }
+
+    [Fact] public async Task The_Eternal_Mangekyo_needs_the_Mangekyo_first_and_the_first_one_still_works()
+    {
+        var r = await k.Assistant.Ask("eternal mangekyou sharingan activate", "cli", false); Assert.False(r.Ok); Assert.Equal("sharingan", r.Intent); Assert.False(k.Assistant.Mangekyo); Assert.False(k.Assistant.Eternal); Assert.NotEqual("", r.Text);
+        r = await k.Assistant.Ask("mangekyou sharingan activate", "cli", false); Assert.True(r.Ok); Assert.True(k.Assistant.Mangekyo); Assert.False(k.Assistant.Eternal); Assert.Equal("", r.Text);
+        r = await k.Assistant.Ask("eternal mangekyou sharingan activate", "cli", false); Assert.True(r.Ok); Assert.True(k.Assistant.Mangekyo); Assert.True(k.Assistant.Eternal); Assert.Equal("", r.Text);
+        await k.Assistant.Ask("mangekyou sharingan on", "cli", false); Assert.True(k.Assistant.Mangekyo); Assert.False(k.Assistant.Eternal);
+        await k.Assistant.Ask("eternal mangekyou sharingan activate", "cli", false); await k.Assistant.Ask("sharingan off", "cli", false); Assert.False(k.Assistant.Mangekyo); Assert.False(k.Assistant.Eternal); Assert.Equal(0, _mind.Calls);
     }
 
     [Theory]

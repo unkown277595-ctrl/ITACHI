@@ -21,7 +21,7 @@ sealed class Scripted(string id, bool isPrivate = true) : IMind
 public class ServiceTests : IDisposable
 {
     readonly string _dir = Path.Combine(Path.GetTempPath(), "itachi-svc-" + Guid.NewGuid().ToString("n")); readonly FakeClock _clock; readonly Scripted _mind = new("local"); Kernel k;
-    public ServiceTests() { var d = new DateTime(2026, 12, 18, 15, 10, 0); _clock = new(new(d, TimeZoneInfo.Local.GetUtcOffset(d))); k = Make(_mind); }
+    public ServiceTests() { var d = new DateTime(2026, 12, 18, 15, 10, 0); _clock = new(new(d, TimeZoneInfo.Local.GetUtcOffset(d))); k = Make(_mind); k.Settings.Set("reply.lang", "en", Origin.Owner); }
     Kernel Make(params IMind[] m) => new(_dir, _clock, _ => m);
     Task<Reply> Ask(string t) => k.Assistant.Ask(t, "cli", false);
     public void Dispose() { k.Dispose(); try { Directory.Delete(_dir, true); } catch (IOException) { } }
@@ -169,4 +169,36 @@ public class ServiceTests : IDisposable
     }
 
     [Fact] public async Task Capacity_is_answered_by_planning() { await Ask("new video: building a local agent, Monday"); var n = k.Work.All().Count; var r = await Ask("can I take a sponsorship due tomorrow"); Assert.DoesNotContain("Yes", r.Text); Assert.Equal(n, k.Work.All().Count); Assert.StartsWith("Yes", (await Ask("can I take a sponsorship due January 20")).Text); }
+
+    [Fact] public async Task Urdu_is_the_default_reply_language()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "itachi-lang-" + Guid.NewGuid().ToString("n"));
+        using (var lang = new Kernel(dir, _clock, _ => [_mind]))
+        {
+            Assert.Equal("ur", lang.Assistant.ReplyLang("hello"));
+            var off = await lang.Assistant.Ask("Itachi Off", "cli", false); Assert.Equal("ur", off.Lang); Assert.Contains("بند", off.Text);
+            var back = await lang.Assistant.Ask("Itachi On", "cli", false); Assert.Equal("ur", back.Lang); Assert.Contains("واپس", back.Text);
+            Assert.Equal("hinglish", lang.Assistant.ReplyLang("hello", "voice"));
+        }
+        try { Directory.Delete(dir, true); } catch (IOException) { }
+    }
+
+    [Fact] public async Task Itachi_off_goes_quiet_and_on_brings_it_back()
+    {
+        var off = await Ask("Itachi Off"); Assert.Equal("itachi.off", off.Intent); Assert.False(k.Settings.Flag("itachi.on", true)); Assert.False(k.Assistant.On); Assert.Equal(0, _mind.Calls);
+        var quiet = await Ask("what time is it"); Assert.Equal("", quiet.Text); Assert.Equal("itachi.off", quiet.Intent); Assert.Equal(0, _mind.Calls);
+        var on = await Ask("Itachi On"); Assert.Equal("itachi.on", on.Intent); Assert.True(k.Settings.Flag("itachi.on", true)); Assert.Contains("back", on.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("PM", (await Ask("what time is it")).Text);
+        k.Dispose(); k = Make(_mind); Assert.True(k.Assistant.On);
+    }
+
+    [Fact] public async Task Cleaning_the_C_drive_asks_first_and_removes_only_old_temp_files()
+    {
+        var temp = Path.Combine(_dir, "temp-test"); Directory.CreateDirectory(temp); var old = Path.Combine(temp, "old.tmp"); var recent = Path.Combine(temp, "new.tmp");
+        await File.WriteAllTextAsync(old, "old junk"); await File.WriteAllTextAsync(recent, "new junk"); File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-3));
+        var plan = Clean.Scan("temp", 24, [temp]); Assert.Contains(old, plan.Files); Assert.DoesNotContain(recent, plan.Files);
+        Assert.Equal(Verdict.Ask, k.Guardian.Evaluate(new ActionRequest("disk.clean", new { what = "temp", size = "1 KB" }, Origin.Owner, "clean c drive", "Clean the C: drive")).Verdict);
+        var (n, _) = Clean.Remove(plan, default); Assert.Equal(1, n); Assert.False(File.Exists(old)); Assert.True(File.Exists(recent));
+        Assert.NotEqual("", Tools.Doing("disk_clean")); Assert.NotEqual("", Tools.Doing("app_list"));
+    }
 }

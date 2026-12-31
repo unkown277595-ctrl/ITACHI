@@ -19,8 +19,8 @@ public sealed partial class Assistant
     /// <summary>Finds what the owner described in the window they are working in, scrolling down for it if needed, and presses it.</summary>
     async Task<Reply?> Press(string label, string text, string g, CancellationToken c, double least = .68, int screens = 8, bool titles = false)
     {
-        var f = Desk.Working(); if (f == null) return new(L(g, "No window is open to press anything in.", "Koi window khuli nahi hai.", "कोई विंडो खुली नहीं है।"), null, g, Ok: false);
-        k.Core("open", L(g, "Looking at the screen", "Screen dekh raha hoon", "स्क्रीन देख रहा हूँ")); Target? t = null; List<Target> others = []; var app = Desk.Name(f);
+        var f = Desk.Working(); if (f == null) return new(L(g, "No window is open to press anything in.", "Koi window khuli nahi hai.", "कोई विंडो खुली नहीं है।", "کوئی ونڈو کھلی نہیں ہے جس میں کچھ دبایا جا سکے۔"), null, g, Ok: false);
+        k.Core("open", L(g, "Looking at the screen", "Screen dekh raha hoon", "स्क्रीन देख रहा हूँ", "اسکرین دیکھ رہا ہوں")); Target? t = null; List<Target> others = []; var app = Desk.Name(f);
         if (Nth.Match(label) is { Success: true } m)
         {
             var l = Titles(await k.Hands.Look(f.Handle, c)); if (l.Count == 0) l = (await k.Hands.Look(f.Handle, c)).Things; var n = Place(m.Groups["n"].Value); if (n < 0) n = l.Count - 1; if (n >= 0 && n < l.Count) t = l[n];
@@ -31,9 +31,9 @@ public sealed partial class Assistant
         if (others.Count > 1)
         {
             Offer(others.Take(5).Select(o => new Choice(o.Name, x => Press(o, app, text, g, x))));
-            return new(L(g, $"I can see {others.Count} that fit. Which one: the first, the second…?", $"{others.Count} milte-julte dikh rahe hain. Pehla, doosra… kaunsa?", $"{others.Count} मिलते-जुलते दिख रहे हैं। पहला, दूसरा… कौन सा?"), new("notice", [new Core.Mind.Agenda([.. others.Take(5).Select((o, n) => new AgendaItem($"{n + 1}. {Trim(o.Name)}", o.Kind, ""))], "Which one?")], null, 25), g, Ok: false);
+            return new(L(g, $"I can see {others.Count} that fit. Which one: the first, the second…?", $"{others.Count} milte-julte dikh rahe hain. Pehla, doosra… kaunsa?", $"{others.Count} मिलते-जुलते दिख रहे हैं। पहला, दूसरा… कौन सा?", $"مجھے {others.Count} ملتے جلتے نظر آ رہے ہیں۔ کون سا: پہلا، دوسرا…؟"), new("notice", [new Core.Mind.Agenda([.. others.Take(5).Select((o, n) => new AgendaItem($"{n + 1}. {Trim(o.Name)}", o.Kind, ""))], "Which one?")], null, 25), g, Ok: false);
         }
-        return titles ? null : new(L(g, $"I looked through {app} and can't see “{label}”.", $"Maine {app} mein dekha, “{label}” nahi dikha.", $"मैंने {app} में देखा, “{label}” नहीं दिखा।"), null, g, Ok: false);
+        return titles ? null : new(L(g, $"I looked through {app} and can't see “{label}”.", $"Maine {app} mein dekha, “{label}” nahi dikha.", $"मैंने {app} में देखा, “{label}” नहीं दिखा।", $"میں نے {app} دیکھا، “{label}” نظر نہیں آیا۔"), null, g, Ok: false);
     }
 
     async Task<Reply> Press(Target t, string app, string text, string g, CancellationToken c)
@@ -45,21 +45,21 @@ public sealed partial class Assistant
 
     async Task<Reply> Look(string g, CancellationToken c)
     {
-        var f = Desk.Working(); if (f == null) return new(L(g, "No window is open.", "Koi window khuli nahi hai.", "कोई विंडो खुली नहीं है।"), null, g, Ok: false); k.Core("open", "Looking at the screen"); var s = await k.Hands.Look(f.Handle, c, true); var app = Desk.Name(f);
-        var l = Titles(s); if (l.Count < 3) l = s.Things; if (l.Count == 0) return new(L(g, $"{app} is in front, but it doesn't show me any text or buttons.", $"{app} saamne hai, par usme kuch padh nahi pa raha.", $"{app} सामने है, पर उसमें कुछ पढ़ नहीं पा रहा।"), null, g, Ok: false);
+        var f = Desk.Working(); if (f == null) return new(L(g, "No window is open.", "Koi window khuli nahi hai.", "कोई विंडो खुली नहीं है।", "کوئی ونڈو کھلی نہیں ہے۔"), null, g, Ok: false); k.Core("open", "Looking at the screen"); var s = await k.Hands.Look(f.Handle, c, true); var app = Desk.Name(f);
+        var l = Titles(s); if (l.Count < 3) l = s.Things; if (l.Count == 0) return new(L(g, $"{app} is in front, but it doesn't show me any text or buttons.", $"{app} saamne hai, par usme kuch padh nahi pa raha.", $"{app} सामने है, पर उसमें कुछ पढ़ नहीं पा रहा।", $"{app} سامنے ہے، لیکن اس میں کوئی تحریر یا بٹن نظر نہیں آ رہا۔"), null, g, Ok: false);
         Offer(l.Take(8).Select(t => new Choice(t.Name, x => Press(t, app, t.Name, g, x)))); var some = string.Join(", ", l.Take(3).Select(t => Trim(t.Name, 50)));
-        return new(L(g, $"You're in {app}. I can see {s.Things.Count} things, such as {some}. Tell me which one to press.", $"{app} khula hai. Mujhe {s.Things.Count} cheezein dikh rahi hain, jaise {some}. Kaunsa dabana hai?", $"{app} खुला है। मुझे {s.Things.Count} चीज़ें दिख रही हैं, जैसे {some}। कौन सा दबाना है?"),
+        return new(L(g, $"You're in {app}. I can see {s.Things.Count} things, such as {some}. Tell me which one to press.", $"{app} khula hai. Mujhe {s.Things.Count} cheezein dikh rahi hain, jaise {some}. Kaunsa dabana hai?", $"{app} खुला है। मुझे {s.Things.Count} चीज़ें दिख रही हैं, जैसे {some}। कौन सा दबाना है?", $"آپ {app} میں ہیں۔ مجھے {s.Things.Count} چیزیں نظر آ رہی ہیں، جیسے {some}۔ بتائیے کون سے دبانا ہے۔"),
             new("notice", [new Core.Mind.Agenda([.. l.Take(8).Select((t, n) => new AgendaItem($"{n + 1}. {Trim(t.Name)}", t.Kind, ""))], Trim(s.Title.Length > 0 ? s.Title : app, 50))], null, 30), g);
     }
 
     async Task<Reply> Scroll(Intent i, string text, string g, CancellationToken c)
     {
         var d = i["dir"]?.ToLowerInvariant() ?? "down"; var far = d is "top" or "bottom" || i["end"] != null; var down = d is "down" or "bottom" or "neeche" or "niche" or "नीचे"; var f = Desk.Working();
-        if (f == null) return new(L(g, "There's no window to scroll.", "Koi window nahi hai scroll karne ko.", "स्क्रॉल करने के लिए कोई विंडो नहीं है।"), null, g, Ok: false); var app = Desk.Name(f);
+        if (f == null) return new(L(g, "There's no window to scroll.", "Koi window nahi hai scroll karne ko.", "स्क्रॉल करने के लिए कोई विंडो नहीं है।", "اسکرول کرنے کے لیے کوئی ونڈو نہیں ہے۔"), null, g, Ok: false); var app = Desk.Name(f);
         if (i["until"] is { } want)
         {
-            var (t, o, _) = await k.Hands.Hunt(want, f.Handle, 15, c); t ??= o.FirstOrDefault(); if (t == null) return new(L(g, $"I scrolled as far as I could and didn't see “{want}”.", $"Poora scroll kiya, “{want}” nahi dikha.", $"पूरा स्क्रॉल किया, “{want}” नहीं दिखा।"), null, g, Ok: false);
-            await k.Hands.Show(t.Name, window: f.Handle, c: c); return new(L(g, $"There it is: {Trim(t.Name)}.", $"Yeh raha: {Trim(t.Name)}.", $"यह रहा: {Trim(t.Name)}।"), null, g);
+            var (t, o, _) = await k.Hands.Hunt(want, f.Handle, 15, c); t ??= o.FirstOrDefault(); if (t == null) return new(L(g, $"I scrolled as far as I could and didn't see “{want}”.", $"Poora scroll kiya, “{want}” nahi dikha.", $"पूरा स्क्रॉल किया, “{want}” नहीं दिखा।", $"میں نے پوری اسکرول کی، “{want}” نظر نہیں آیا۔"), null, g, Ok: false);
+            await k.Hands.Show(t.Name, window: f.Handle, c: c); return new(L(g, $"There it is: {Trim(t.Name)}.", $"Yeh raha: {Trim(t.Name)}.", $"यह रहा: {Trim(t.Name)}।", $"یہ رہا: {Trim(t.Name)}۔"), null, g);
         }
         if (i["keep"] != null) return Plain(await Act("view.scroll", new { app, keep = true }, $"Keep scrolling {app}", text, x => Keep(down, f.Handle, x), g, c: c));
         return Plain(await Act("view.scroll", new { app, scroll = d }, $"Scroll {(down ? "down" : "up")} in {app}", text, x => far ? k.Hands.ScrollEnd(down, f.Handle, x) : k.Hands.Scroll(down, i["bit"] != null ? .3 : .75, f.Handle, x), g, c: c));
@@ -76,14 +76,27 @@ public sealed partial class Assistant
     DateTimeOffset _eyed;
     /// <summary>On while the owner wants it. Questions are then thought through deeply, so the eye shows something true.</summary>
     public bool Mangekyo { get; private set; }
+    /// <summary>On while the owner has the Eternal Mangekyo. It answers faster than the first one and its eye burns a deeper red.</summary>
+    public bool Eternal { get; private set; }
     public static string Clip => Path.Combine(Paths.Data, "voice", "mangekyo.wav");
     /// <summary>The owner chose ITACHI's original eye, so nothing here calls it a Sharingan.</summary>
     bool Own => k.Settings.Get("eye") == "original";
     /// <returns>True when the owner's own recording will be heard, so nothing else needs to be said.</returns>
-    public bool Eye(bool on)
+    public bool Eye(bool on, bool eternal = false)
     {
-        var again = on == Mangekyo && k.Clock.Now - _eyed < TimeSpan.FromSeconds(6); _eyed = k.Clock.Now; Mangekyo = on; var clip = !Own && File.Exists(Clip);
-        if (!again) { k.Pipe.Broadcast("sharingan", new { on, clip = on && clip ? Clip : null, gain = k.Settings.Number("volume.voice", .9) }); k.Events.Publish("sharingan", new { on }, Origin.Owner, "owner"); } return on && clip && k.Pipe.Clients > 0 && !k.Settings.Flag("mute");
+        // The Eternal Mangekyo is the next step: it can only be turned on while the Mangekyo Sharingan is already on.
+        if (on && eternal && !Mangekyo) return false;
+        var want = on && eternal; var again = on == Mangekyo && want == Eternal && k.Clock.Now - _eyed < TimeSpan.FromSeconds(6); _eyed = k.Clock.Now; Mangekyo = on; Eternal = want; var clip = !Own && File.Exists(Clip);
+        if (!again) { k.Pipe.Broadcast("sharingan", new { on, eternal = want, clip = on && clip ? Clip : null, gain = k.Settings.Number("volume.voice", .9) }); k.Events.Publish("sharingan", new { on, eternal = want }, Origin.Owner, "owner"); } return on && clip && k.Pipe.Clients > 0 && !k.Settings.Flag("mute");
     }
-    Reply Eye(Intent i, string g) { var on = i["on"] == "1"; var heard = Eye(on); return new(on ? heard ? "" : Own ? L(g, "Deep focus.", "Deep focus.", "डीप फ़ोकस।") : L(g, "Mangekyō Sharingan.", "Mangekyo Sharingan.", "मांगेक्यो शारिंगन।") : L(g, "Back to normal.", "Normal mode.", "सामान्य मोड।"), null, g, "sharingan"); }
+    Reply Eye(Intent i, string g)
+    {
+        var on = i["on"] == "1"; var eternal = on && i["eternal"] == "1";
+        // From normal form, the Eternal Mangekyo cannot start. The Mangekyo Sharingan comes first.
+        if (on && eternal && !Mangekyo) return new(L(g, "Activate the Mangekyō Sharingan first.", "Pehle Mangekyo Sharingan chalu kijiye.", "पहले मांगेक्यो शारिंगन चालू कीजिए।", "پہلے مانگیکیو شیئرنگن آن کیجیے۔"), null, g, "sharingan", Ok: false);
+        var heard = Eye(on, eternal);
+        // Turning the Sharingan or the Eternal one on is silent: the eye and its sound do the talking. Deep focus and switching off still answer.
+        var text = on ? eternal || i["named"] == "1" ? "" : Own ? L(g, "Deep focus.", "Deep focus.", "डीप फ़ोकस।", "گہری توجہ۔") : L(g, "Mangekyō Sharingan.", "Mangekyo Sharingan.", "मांगेक्यो शारिंगन।", "مانگیکیو شیئرنگن۔") : L(g, "Back to normal.", "Normal mode.", "सामान्य मोड।", "عام حالت میں واپس۔");
+        return new(text, null, g, "sharingan", Ok: true);
+    }
 }

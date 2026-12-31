@@ -86,6 +86,7 @@ public sealed class PublicTests : IDisposable
 
     [Fact] public async Task The_original_eye_is_never_called_a_Sharingan()
     {
+        Set("reply.lang", "en");
         Assert.Contains("Sharingan", (await k.Assistant.Ask("deep focus on", "text", false)).Text); await k.Assistant.Ask("deep focus off", "text", false); Set("eye", "original");
         Assert.Equal("Deep focus.", (await k.Assistant.Ask("deep focus on", "text", false)).Text); Assert.True(k.Assistant.Mangekyo); await k.Assistant.Ask("deep focus off", "text", false); Assert.False(k.Assistant.Mangekyo);
     }

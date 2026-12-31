@@ -141,11 +141,17 @@ public sealed partial class App
     bool Resting => _held && _eye.State == State.Ambient && !_eye.Changing && _now - _heldAt > 5;
     /// <summary>The owner's clip and the change are one thing: the rings unlock on the first word, the wheel turns through it and locks on "Sharingan".</summary>
     static double Cued(double t) { (double C, double E)[] k = [(0, 0), (.55, Cue.Unlock), (.75, Cue.DeepCage[0]), (.93, Cue.DeepCage[1]), (1.10, Cue.DeepCage[2]), (1.22, Cue.Spin), (2.12, Cue.Peak), (2.97, Cue.DeepEnd)]; for (int i = 1; i < k.Length; i++) if (t < k[i].C) return k[i - 1].E + (t - k[i - 1].C) / (k[i].C - k[i - 1].C) * (k[i].E - k[i - 1].E); return Cue.DeepEnd + t - 2.97; }
-    void Sharingan(bool on, string? clip, float gain)
+    void Sharingan(bool on, string? clip, float gain, bool eternal = false)
     {
         _preview = _levelDemo = false; _speakTill = 0; _heldAt = _now; _hudSince = _now; if (!on) { _held = false; if (_eye.Deep) { _eye.Relax(); _s.Play("relax"); } Home(); return; }
-        _held = true; _cap.To = 0; _said = _step = ""; if (_eye.Deep) _eye.Relax(); Func<double>? t = null; var own = false; try { own = clip != null && _s.Load("owner.mangekyo", clip); } catch (IOException e) { Log.Error("clip", e); }
-        if (own) { _s.Stop(); var c = _s.Play("owner.mangekyo", Math.Min(2, gain / Math.Max(.05f, _s.Volume))); t = () => Cued(c()); } else t = _s.Play("advanced"); _eye.Deepen(_still ? null : t); Home();
+        _held = true; _cap.To = 0; _said = _step = ""; if (_eye.Deep) _eye.Relax(); Func<double>? t = null; var own = false;
+        if (eternal) t = _s.Play("eternal");
+        else
+        {
+            try { own = clip != null && _s.Load("owner.mangekyo", clip); } catch (IOException e) { Log.Error("clip", e); }
+            if (own) { _s.Stop(); var c = _s.Play("owner.mangekyo", Math.Min(2, gain / Math.Max(.05f, _s.Volume))); t = () => Cued(c()); } else t = _s.Play("advanced");
+        }
+        _eye.Deepen(_still ? null : t, eternal); Home();
     }
     void Pointer()
     {
@@ -207,7 +213,7 @@ public sealed partial class App
             }
             case "hide": _hidden = d.Bool("on") == true; if (_hidden) { if (_typing) Ui(() => CloseLine(true)); CloseAll(); _s.Stop(); } break;
             case "eye": _e.Original = d.Str("kind") == "original"; break;
-            case "sharingan": Sharingan(d.Bool("on") == true, d.Str("clip"), (float)(d.Num("gain") ?? .9)); break;
+            case "sharingan": Sharingan(d.Bool("on") == true, d.Str("clip"), (float)(d.Num("gain") ?? .9), d.Bool("eternal") == true); break;
             case "pointer.scroll": _leaveAt = 0; _wheel = d.Bool("down") == true ? 1 : -1; _wheelAge = 0; break;
             case "pointer.move": if (_hud) Hud(false); _leaveAt = 0; _cursorFrom = _cursor ?? new(_eye.X.V, _eye.Y.V); _cursorTo = new((float)d.Num("x")!, (float)d.Num("y")!); _cursorT = 0; break;
             case "pointer.press": _press = 0; break;

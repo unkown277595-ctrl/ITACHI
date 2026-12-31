@@ -23,6 +23,7 @@ public class CommandTests
         { "what's the weather in Pune", "weather" }, { "aaj mausam kaisa hai", "weather" }, { "what is 18 percent of 45000", "sum" }, { "what is 12 * 34", "sum" },
         { "lock the computer", "power" }, { "shut down the pc", "power" }, { "take a screenshot", "screenshot" },
         { "open chrome", "app.open" }, { "who was Mahatma Gandhi", "knowledge" }, { "what is a transformer", "knowledge" },
+        { "Itachi off", "itachi.off" }, { "Itachi On", "itachi.on" }, { "turn off itachi", "itachi.off" }, { "itachi band karo", "itachi.off" }, { "itachi chalu karo", "itachi.on" },
     };
 
     [Theory, MemberData(nameof(Said))]

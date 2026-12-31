@@ -158,7 +158,20 @@ public static class Router
     /// <summary>The separate commands in one request, when every part is clearly a command; otherwise null.</summary>
     public static string[]? Several(string text) => Daily.Split(text);
 
-    public static Intent? Read(string text) => One(Strip(text)) is { Name: not ("knowledge" or "app.open" or "search" or "pick" or "file.open" or "youtube") } i ? i : Visual(Strip(text)) is { } t ? new("explain", Language(text), new() { ["topic"] = t }) : One(Strip(text));
+    public static Intent? Read(string text)
+    {
+        if (PowerSaid(text) is { Length: > 0 } power) return new("itachi." + power, Language(text), new());
+        return One(Strip(text)) is { Name: not ("knowledge" or "app.open" or "search" or "pick" or "file.open" or "youtube") } i ? i : Visual(Strip(text)) is { } t ? new("explain", Language(text), new() { ["topic"] = t }) : One(Strip(text));
+    }
+
+    static readonly Regex PowerRx = new(@"^\s*(?:hey\s+|ok(?:ay)?\s+|please\s+)?(?:itachi[\s,]+(?:ko\s+)?(?<state>off|on|band(?:\s+karo)?|chalu(?:\s+karo)?|sleep|shutdown|wake\s+up|come\s+back)|(?:turn|switch|put)\s+(?<state>off|on)\s+itachi|(?<state>come\s+back|wake\s+up)\s+itachi)\s*(?:please)?\s*[.!]*\s*$", O);
+    /// <summary>Reads "Itachi Off" and "Itachi On", and a few other ways to say them. Returns "off", "on" or empty.</summary>
+    public static string PowerSaid(string text)
+    {
+        var m = PowerRx.Match(text.Normalize()); if (!m.Success) return "";
+        var s = Regex.Replace(m.Groups["state"].Value.ToLowerInvariant(), @"\s+", " ");
+        return s is "on" or "chalu" or "chalu karo" or "come back" or "wake up" ? "on" : "off";
+    }
 
     static readonly Regex Looks = new(@"(?<![\w\p{M}])(?:(?:in|with) )?(?:a |an )?(?:visual(?:ly|s|ise|ize)?|विज़?ुअल\S*|विज़?ुली|विजुअली)(?:[ -]?(?:style|way|form|format|mode|manner|view|स्टाइल|तरीके|तरीक़े|फॉर्म|फॉर्मेट|मोड|व्यू))?(?: (?:mein|me|main|se|में|मे|से))?(?![\w\p{M}])".Normalize(), O);
     static readonly Regex Front = new(@"^(?:(?:can|could|will) you |please |mujhe |मुझे |प्लीज़? )*(?:(?:give|show|tell|teach|explain|open|make|get)(?: me| us)? )?(?:(?:the|some|all|full|more|complete) )*(?:(?:information|info|details?|facts|knowledge|everything) )?(?:(?:about|on|of|regarding|for) )?(?:the |an? )?".Normalize(), O);
@@ -182,7 +195,7 @@ public static class Router
 
     static Intent? Match(string t, string lang)
     {
-        if (Sharingan.Asked(t) is { } eye) return new("sharingan", lang, new() { ["on"] = eye ? "1" : "0" });
+        if (Sharingan.Asked(t) is { } eye) return new("sharingan", lang, new() { ["on"] = eye ? "1" : "0", ["eternal"] = eye && Sharingan.Eternal(t) ? "1" : "0", ["named"] = Sharingan.Named(t) ? "1" : "0" });
         if (Sums.Read(t) is { } sum) return new("sum", lang, new() { ["shown"] = sum.Shown, ["value"] = sum.Value.ToString("R", CultureInfo.InvariantCulture) });
         foreach (var (name, rx) in Rules)
         {

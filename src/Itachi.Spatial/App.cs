@@ -82,7 +82,7 @@ public sealed partial class App : IDisposable
         try
         {
             var r = await _core.Call("hello", new { role = "shell", pid = Environment.ProcessId, first = false, windows = new[] { (long)_canvas.Handle } }); var set = await _core.Call("settings");
-            Draw(() => { if (r.Bool("mute") == true) _s.Muted = true; _wakeOn = Flag(set, "voice.wake"); _e.Original = r.Str("eye") == "original"; if (r.Bool("sharingan") == true && !_held) { _held = true; _heldAt = _now - 60; _eye.Deepen(null); Home(); } _told = -2; TellPanels(); _ = Links(); Log.Info($"core connected, wake word {(_wakeOn ? "on" : "off")}"); });
+            Draw(() => { if (r.Bool("mute") == true) _s.Muted = true; _wakeOn = Flag(set, "voice.wake"); _e.Original = r.Str("eye") == "original"; if (r.Bool("sharingan") == true && !_held) { _held = true; _heldAt = _now - 60; _eye.Deepen(null, r.Bool("eternal") == true); Home(); } _told = -2; TellPanels(); _ = Links(); Log.Info($"core connected, wake word {(_wakeOn ? "on" : "off")}"); });
         }
         catch (Exception e) { Log.Error("hello", e); }
     }

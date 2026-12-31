@@ -102,6 +102,7 @@ public sealed class Kernel : IDisposable
     /// <summary>Speech the owner didn't ask for. It exists only if the attention gate agrees, and is remembered either way.</summary>
     public async Task Offer(string key, Severity severity, string text, Scene? scene, string sound = "reveal", TimeSpan? again = null, bool routine = false)
     {
+        if (!Settings.Flag("itachi.on", true)) return; // it is off; nothing unprompted is shown or said
         if (Clock.Now < TalkingUntil) return; // it will be offered again
         var (speak, show, why) = Attention.Allow(key, severity, Presence, again, routine);
         Events.Publish("attention.decided", new { key, severity, speak, show, why });
