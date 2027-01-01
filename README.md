@@ -18,7 +18,7 @@
 
 ITACHI plans your day, remembers what you tell it, explains things with pictures, finds and opens files and apps, can press buttons for you, and shows it all in a glass cockpit over your desktop.
 
-**Contents:** [What it does](#what-it-does) · [Install](#install) · [Give it an AI](#give-it-an-ai) · [Use it](#use-it) · [Privacy](#privacy) · [Build it yourself](#build-it-yourself) · [Known limits](#known-limits) · [Contributing](#contributing) · [Licence](#licence)
+**Contents:** [What it does](#what-it-does) · [Eye modes](#eye-modes) · [Tools](#tools) · [Install](#install) · [Give it an AI](#give-it-an-ai) · [Use it](#use-it) · [Privacy](#privacy) · [Build it yourself](#build-it-yourself) · [Known limits](#known-limits) · [Contributing](#contributing) · [Licence](#licence)
 
 It is free and open source. You bring your own AI: an online service with your own key, or a model that runs on your graphics card.
 
@@ -38,10 +38,40 @@ It is free and open source. You bring your own AI: an online service with your o
 - **On and off**: say or type “Itachi Off” and ITACHI hides and stays quiet. Say “Itachi On” and it comes back. The same switch is in Settings, under Behaviour.
 - **Clean the C: drive**: ITACHI can list your installed apps and open any of them by name. It can also clean old temporary files from the C: drive and empty the Recycle Bin. It never touches documents, photos, downloads or installed programs, and you approve each clean first. Settings, Behaviour has the switch.
 - **Your choice of AI**: Gemini, ChatGPT, Claude, OpenRouter, Groq, any server that speaks the OpenAI format, or a model on your own graphics card.
+- **Two stronger eye modes**: switch to the Eternal Mangekyo Sharingan or the Rinnegan. Each form has its own eye design and sound.
+- **The official desktop look**: the eye sits in the bottom-right corner of your desktop. Answers and notices appear in panels beside it. There is no line at the top of the screen. Press `Ctrl+Alt+H` for the full glass cockpit.
+- **Exact sums**: ITACHI uses a calculator tool for money, percentages, time, powers and roots. It does not guess sums in its head.
+- **Checks this PC**: it reports the processor, memory in use, graphics card, battery, uptime and free drive space. It only reads.
+- **Searches the web without a key**: it uses DuckDuckGo and can then read or open a page.
 
 | Research with its sources | Deep focus, the original eye |
 |---|---|
 | ![Research window, with demo data](docs/images/research.jpg) | ![Deep focus in gold, with demo data](docs/images/deep-focus.jpg) |
+
+## Eye modes
+
+The eye has three forms. Say or type a name to turn a form on. Add "off" to go back to the first form. A switch takes a few seconds.
+
+| Form | Turn it on with | What it does |
+|---|---|---|
+| Sharingan | "Sharingan on" | The first form. It is red and it shows when ITACHI thinks deeply. |
+| Eternal Mangekyo Sharingan | "Eternal Mangekyo Sharingan on" | A black and crimson eye. It opens five times faster than the first form, and its pattern turns slowly while it is on. For each task it plans first, then works in clear steps. |
+| Rinnegan | "Rinnegan on" | A violet eye with rings. It opens nine times faster than the first form. It is the strongest form: it has every skill of the other two forms, works up to 48 steps, checks its own work, and has the Agency Agents skill. |
+
+Turn a form off with "Eternal Mangekyo Sharingan off" or "Rinnegan off". If you choose the original eye in Settings, Behaviour, the first form draws that design instead of the Sharingan. The name and the eye designs belong to their owners; read [NOTICE.md](NOTICE.md).
+
+### The Rinnegan and Agency Agents
+
+[Agency Agents](https://github.com/msitarzewski/agency-agents) is a free, open-source library of expert worker profiles, under the MIT licence. When the Rinnegan is on, ITACHI fetches the library once into `data/agency`. It picks the best expert for the task and works as that expert. For a big task, it can load a team of up to three experts. The first use needs the internet.
+
+## Tools
+
+ITACHI uses these tools by itself when your question needs them.
+
+- **Calculator (`calc`)**: exact arithmetic for money, percentages, time, unit sums, powers and roots. It reads normal sums such as `(1200 + 350) * 0.18` or `sqrt(144) + 2^10`.
+- **Web search (`web_search`)**: finds titles, addresses and short snippets through DuckDuckGo, with no key. ITACHI can then read a page with `web_read` or open it in your browser.
+- **This PC (`system_info`)**: processor, memory in use, graphics card, battery, uptime and free space on each drive. It only reads.
+- **Agency Agents (`agency_agent`)**: only in the Rinnegan. It loads one expert profile for the task, or a team of up to three.
 
 ## Install
 
@@ -85,7 +115,7 @@ Without the internet: **Settings, Offline** downloads a voice, speech recognitio
 | `Ctrl+Alt+Y` / `N` | yes or no when it asks for permission |
 | `Ctrl+Alt+End` | emergency stop, until you type `resume` |
 
-Things to try: "what's my plan today", "add a task: edit the video by Friday", "explain black holes visually", "open Notepad", "find my invoice", "remember that I film on Sundays", "pilot mode. Open Calculator and add 12 and 30", "reverse engineer C:\Users\me\Downloads\tool.exe", "rea C:\Users\me\Downloads\setup.exe". English, Hindi and Hinglish work.
+Things to try: "what's my plan today", "add a task: edit the video by Friday", "explain black holes visually", "open Notepad", "find my invoice", "remember that I film on Sundays", "pilot mode. Open Calculator and add 12 and 30", "reverse engineer C:\Users\me\Downloads\tool.exe", "rea C:\Users\me\Downloads\setup.exe", "eternal mangekyo sharingan on", "rinnegan on", "what is 18% of 5000", "how much memory is free", "search the web for the price of an RTX 5060". English, Hindi and Hinglish work.
 
 The reverse-engineering commands only read files. They never run them. Give a full path, or the name of a file in your own folders. From an AI chat, ITACHI only analyzes files in your own folders.
 
@@ -97,7 +127,7 @@ Pilot mode needs an AI model. It works up to 24 steps for one request. ITACHI st
 
 ## Privacy
 
-Your memory, tasks and keys stay on your PC, in `%LOCALAPPDATA%\Itachi`. What you ask goes to the AI service you chose. Mail, memory and earlier chats are kept from an online AI unless you allow it. There is no account and no tracking. The full list is in [docs/SECURITY.md](docs/SECURITY.md).
+Your memory, tasks and keys stay on your PC, in `%LOCALAPPDATA%\Itachi`. What you ask goes to the AI service you chose. Mail, memory and earlier chats are kept from an online AI unless you allow it. There is no account and no tracking. A web search sends your words to DuckDuckGo. The Rinnegan fetches Agency Agents from GitHub once. The full list is in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Build it yourself
 
