@@ -195,7 +195,7 @@ public static class Router
 
     static Intent? Match(string t, string lang)
     {
-        if (Sharingan.Asked(t) is { } eye) return new("sharingan", lang, new() { ["on"] = eye ? "1" : "0", ["eternal"] = eye && Sharingan.Eternal(t) ? "1" : "0", ["named"] = Sharingan.Named(t) ? "1" : "0" });
+        if (Sharingan.Asked(t) is { } eye) return new("sharingan", lang, new() { ["on"] = eye ? "1" : "0", ["eternal"] = eye && Sharingan.Eternal(t) ? "1" : "0", ["rinnegan"] = eye && Sharingan.Rinnegan(t) ? "1" : "0", ["named"] = Sharingan.Named(t) ? "1" : "0" });
         if (Sums.Read(t) is { } sum) return new("sum", lang, new() { ["shown"] = sum.Shown, ["value"] = sum.Value.ToString("R", CultureInfo.InvariantCulture) });
         foreach (var (name, rx) in Rules)
         {

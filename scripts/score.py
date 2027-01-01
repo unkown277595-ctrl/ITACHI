@@ -141,20 +141,35 @@ def advanced():
     for k, f in enumerate([246.9, 293.7, 370.0, 493.9]): m.add(wide(glass(f, 2.4, 1), 6 + 5 * k), pk + .02 + .012 * k, .10)
     return room(m.b, 1.5, .22, 4200)
 def eternal():
-    """The Eternal Mangekyo: five times faster than the first, and colder. A low wordless choir rises, three blades lock, then the eye opens with a deep toll, a growl and three falling rings."""
-    c = CUE["deepen"]; r = 5.0; un, cg, sp, pk = c["unlock"] / r, [x / r for x in c["cage"]], c["spin"] / r, c["peak"] / r; m = Mix(2.8)
-    d = pk; m.add(mass(d, 27.5, 16, 18, .7, .82) * (t(d)[:, None] / d) ** 2.0, 0, .62); m.add(air(d, 140, 7200, .99, .5), 0, .34); m.add(grain(d, 120, 1600, 7000, 310), 0, .10); m.add(chant(d, 55.0, 3) * (t(d) / d) ** 1.8, 0, .40)
-    m.add(latch(230, .45, 1.0, 300), un - .02, .72)
-    for i, at in enumerate(cg): m.add(air(.12, 600 + 130 * i, 3000 + 260 * i, .9), at - .105, .18, [-.6, .6, 0][i]); m.add(latch([186, 208, 247][i], .55, 1.15, 310 + 3 * i), at - .02, [.64, .72, .84][i], [-.45, .45, 0][i]); m.add(weight(105, 38, .45, .05, 1.9), at, .55); m.add(wide(glass([174.6, 207.7, 261.6][i], .9, .8), 5), at, .10)
-    d = pk - sp; m.add(servo(d, 100, 700, 320) * (t(d) / d) ** .8, sp, .18)
-    for k in range(1, 19): at = sp + (k / 18) ** (1 / 2.0) * (pk - sp); m.add(air(.05, 600 + 210 * k, 2600 + 300 * k, .7), at - .03, .085 + .012 * k, (-1) ** k * .65)
-    m.b[int((pk - .022) * SR):int(pk * SR)] *= .07
-    m.add(weight(240, 24.5, 2.0, .09, 3.6), pk, 1.34); m.add(band(noise(1.4), 35, 900) * np.exp(-t(1.4) / .22), pk, .66); m.add(band(noise(.30), 1800, 9000) * np.exp(-t(.30) / .045), pk, .26); m.add(latch(176, 1.1, 1.6, 330), pk - .02, .88)
-    d = 2.0; tail = mass(d, 41.2, 16, 0, 1.2, .95) * np.exp(-t(d) / .70)[:, None]; m.add(tail, pk, .66); m.add(chant(1.6, 41.2, 7), pk, .46)
-    m.add(band(noise(1.2), 60, 380) * np.exp(-t(1.2) / .35) * (1 + .5 * np.sin(2 * np.pi * 6.5 * t(1.2))), pk, .22)
-    for k, at in enumerate([.05, .10, .15]): m.add(air(.18, 2200 - 420 * k, 320 - 60 * k, .5, .8), pk + at, .18 - .03 * k); m.add(weight(150 - 18 * k, 37, .38, .05, 2.0), pk + at, .34 - .05 * k)
-    for k, f in enumerate([174.6, 207.7, 261.6, 349.2]): m.add(wide(glass(f, 1.8, .8), 5 + 4 * k), pk + .015 + .010 * k, .09)
-    return room(m.b, 1.7, .25, 3800)
+    """The Eternal Mangekyo: cold, fast and menacing. A low choir rises in a rush, three black blades snap shut, then the eye opens with a hard toll, a growl and three falling rings."""
+    c = CUE["deepen"]; r = 4.4; un, cg, sp, pk = c["unlock"] / r, [x / r for x in c["cage"]], c["spin"] / r, c["peak"] / r; m = Mix(4.4)
+    d = pk; m.add(mass(d, 27.5, 18, 20, .65, .78) * (t(d)[:, None] / d) ** 1.8, 0, .68); m.add(air(d, 120, 8200, .99, .45), 0, .38); m.add(grain(d, 140, 1500, 7600, 310), 0, .12); m.add(chant(d, 55.0, 3) * (t(d) / d) ** 1.6, 0, .46); m.add(chant(d, 82.4, 7) * (t(d) / d) ** 2.4, 0, .26)
+    m.add(latch(230, .48, 1.1, 300), un - .02, .78)
+    for i, at in enumerate(cg): m.add(air(.13, 560 + 140 * i, 3200 + 280 * i, .9), at - .11, .20, [-.6, .6, 0][i]); m.add(latch([186, 208, 247][i], .6, 1.2, 310 + 3 * i), at - .02, [.68, .76, .88][i], [-.45, .45, 0][i]); m.add(weight(105, 36, .5, .05, 2.0), at, .58); m.add(wide(glass([174.6, 207.7, 261.6][i], 1.1, .85), 6), at, .12)
+    d = pk - sp; m.add(servo(d, 100, 720, 320) * (t(d) / d) ** .8, sp, .20); m.add(air(d, 180, 6200, .97, .5), sp, .22)
+    for k in range(1, 19): at = sp + (k / 18) ** (1 / 2.0) * (pk - sp); m.add(air(.055, 560 + 200 * k, 2500 + 300 * k, .7), at - .03, .085 + .012 * k, (-1) ** k * .65)
+    m.b[int((pk - .026) * SR):int(pk * SR)] *= .06
+    m.add(weight(250, 24.5, 2.4, .10, 3.8), pk, 1.38); m.add(band(noise(1.7), 32, 900) * np.exp(-t(1.7) / .26), pk, .70); m.add(band(noise(.32), 1700, 9500) * np.exp(-t(.32) / .05), pk, .30); m.add(latch(176, 1.2, 1.7, 330), pk - .02, .92)
+    d = 2.6; tail = mass(d, 41.2, 18, 0, 1.15, .92) * np.exp(-t(d) / .9)[:, None]; m.add(tail, pk, .70); m.add(chant(2.2, 41.2, 7), pk, .50); m.add(chant(1.8, 61.8, 13), pk, .26)
+    m.add(band(noise(1.4), 55, 380) * np.exp(-t(1.4) / .40) * (1 + .5 * np.sin(2 * np.pi * 6.5 * t(1.4))), pk, .22)
+    for k, at in enumerate([.05, .10, .15, .20]): m.add(air(.19, 2300 - 400 * k, 320 - 60 * k, .5, .8), pk + at, .19 - .03 * k); m.add(weight(160 - 18 * k, 37, .42, .05, 2.1), pk + at, .36 - .05 * k)
+    for k, f in enumerate([174.6, 207.7, 261.6, 349.2]): m.add(wide(glass(f, 2.0, .85), 5 + 4 * k), pk + .015 + .010 * k, .10)
+    return room(m.b, 1.9, .26, 3600)
+def rinnegan():
+    """The Rinnegan: the most iconic form. A deep hymn rises from below, six rings lock one after another, then one huge toll opens the sky, with a long choir, falling rings and a violet shimmer."""
+    c = CUE["deepen"]; r = 3.4; un, cg, sp, pk = c["unlock"] / r, [x / r for x in c["cage"]], c["spin"] / r, c["peak"] / r; m = Mix(5.2)
+    d = pk; m.add(mass(d, 24.5, 20, 24, .55, .76) * (t(d)[:, None] / d) ** 1.5, 0, .74); m.add(air(d, 80, 9500, .995, .42), 0, .44); m.add(grain(d, 65, 1100, 8400, 610), 0, .15); m.add(chant(d, 49.0, 5) * (t(d) / d) ** 1.3, 0, .56); m.add(chant(d, 98.0, 11) * (t(d) / d) ** 2.2, 0, .32); m.add(chant(d, 146.8, 17) * (t(d) / d) ** 3.0, 0, .16)
+    m.add(latch(196, .58, 1.4, 600), un - .03, .86)
+    for i, at in enumerate(cg):
+        m.add(air(.19, 360 + 120 * i, 3200 + 320 * i, .9), at - .17, .24, [-.7, .7, 0][i]); m.add(latch([147, 176, 196][i], .85, 1.5, 610 + 3 * i), at - .03, [.72, .80, .92][i], [-.5, .5, 0][i]); m.add(weight(86, 30, .75, .06, 2.5), at, .68); m.add(wide(glass([130.8, 164.8, 196.0][i], 1.6, .9), 8), at, .14); m.add(air(.32, 520, 170, .4, .9), at + .04, .15, [.6, -.6, 0][i]); m.add(weight(60, 22, .5, .07, 2.2), at + .09, .34)
+    d = pk - sp; m.add(servo(d, 66, 500, 620) * (t(d) / d) ** .8, sp, .23); m.add(air(d, 110, 6800, .97, .48), sp, .28)
+    for k in range(1, 17): at = sp + (k / 16) ** (1 / 2.0) * (pk - sp); m.add(air(.065, 360 + 180 * k, 2500 + 340 * k, .7), at - .04, .09 + .013 * k, (-1) ** k * .6)
+    m.b[int((pk - .05) * SR):int(pk * SR)] *= .04
+    m.add(weight(330, 18.4, 3.4, .12, 4.2), pk, 1.45); m.add(band(noise(2.6), 24, 950) * np.exp(-t(2.6) / .34), pk, .75); m.add(band(noise(.46), 1300, 9800) * np.exp(-t(.46) / .06), pk, .32); m.add(latch(130.8, 1.8, 2.2, 640), pk - .03, .98); m.add(weight(160, 24, 2.2, .09, 3.2), pk + .02, .56)
+    d = 4.5; tail = mass(d, 32.7, 20, 0, 1.0, .88) * np.exp(-t(d) / 1.5)[:, None]; m.add(tail, pk, .74); m.add(chant(3.8, 32.7, 9), pk, .58); m.add(chant(3.6, 65.4, 13), pk, .34); m.add(chant(3.2, 98.0, 17), pk, .18)
+    for k, at in enumerate([.07, .14, .21, .28, .35]): m.add(air(.30, 2200 - 360 * k, 240 - 40 * k, .5, .85), pk + at, .23 - .032 * k); m.add(weight(150 - 16 * k, 26, .6, .07, 2.5), pk + at, .44 - .065 * k)
+    for k, f in enumerate([130.8, 164.8, 196.0, 261.6, 329.6, 392.0]): m.add(wide(glass(f, 3.0, 1.0), 6 + 5 * k), pk + .02 + .012 * k, .12)
+    return room(m.b, 2.4, .32, 3300)
 def shift():
     m = Mix(2.0); d = .7; m.add(mass(d, 49, 12, 12, .6) * (t(d)[:, None] / d) ** 1.5, 0, .6); m.add(air(d, 260, 5200, .96), 0, .34); m.add(latch(290, .7, 1.1, 130), d - .026, .7); m.add(weight(190, 38.9, 1.1, .07, 2.4), d, 1.0); m.add(wide(glass(293.7, 1.1)), d, .12); m.add(wide(glass(349.2, 1.1)), d + .01, .10); return room(m.b, 1.0, .18, 4600)
 def lattice():
@@ -193,7 +208,7 @@ def shutdown():
     m.add(latch(220, 1.0, 1.3, 290), 1.20, .85); m.add(weight(100, 32.7, 1.1, .12), 1.22, .9); return room(m.b, 1.1, .2)
 
 
-SET = dict(startup=(startup, .90, 1.5), panel=(panel, .62, None), activate=(activate, .68, None), advanced=(advanced, .95, 1.7), eternal=(eternal, .98, 1.8), shift=(shift, .85, 1.3), lattice=(lattice, .85, 1.3), relax=(relax, .62, None), wake=(wake, .50, None), listen=(listen, .42, None), task=(task, .55, None),
+SET = dict(startup=(startup, .90, 1.5), panel=(panel, .62, None), activate=(activate, .68, None), advanced=(advanced, .95, 1.7), eternal=(eternal, .99, 2.0), rinnegan=(rinnegan, .99, 2.4), shift=(shift, .85, 1.3), lattice=(lattice, .85, 1.3), relax=(relax, .62, None), wake=(wake, .50, None), listen=(listen, .42, None), task=(task, .55, None),
            reveal=(reveal, .50, None), cursor=(cursor, .26, None), tick=(tick, .30, None), research=(research, .55, None), done=(done, .58, None), warning=(warning, .62, None), dismiss=(dismiss, .40, None), shutdown=(shutdown, .80, 1.2))
 if __name__ == "__main__":
     for name in sys.argv[1:] or SET: f, p, l = SET[name]; save(name, f(), p, l)

@@ -12,7 +12,7 @@ public sealed class Oculus(Engine e)
 {
     static readonly (float A, float B)[] Parts = [(-20, 88), (100, 172), (184, 328)]; static readonly float[] DeepTurn = [38, -318, 41];
     public Spring X = new(0, 7.5f, .92f), Y = new(0, 7.5f, .92f), R = new(26, 8.5f, .9f); Spring _pupil = new(.36f, 13, .7f), _voice = new(0, 10, .9f), _ign = new(0, 9, 1), _work = new(0, 5, 1), _look = new(0, 5, .9f), _lookY = new(0, 5, .9f);
-    public State State { get; private set; } = State.Ambient; public bool Deep { get; private set; } public bool Eternal { get; private set; } public bool Built { get; private set; } public bool Still, Parked;   // Parked: nothing is happening, so the changed eye holds still too
+    public State State { get; private set; } = State.Ambient; public bool Deep { get; private set; } public bool Eternal { get; private set; } public bool Rinnegan { get; private set; } public bool Built { get; private set; } public bool Still, Parked;   // Parked: nothing is happening, so the changed eye holds still too
     float _boot = -1, _deep = -1, _relax = -1, _turn, _run, _spin; public float Level; public bool Mine;   // Mine: the level is ITACHI's voice rather than the owner's
     /// <summary>Set by whoever plays the sound; motion takes its time from what has been heard.</summary>
     public Func<double>? BootClock, DeepClock; public event Action<string>? Reached; readonly HashSet<string> _sent = [];
@@ -21,8 +21,8 @@ public sealed class Oculus(Engine e)
     public void Boot(Func<double>? clock) { BootClock = clock; _boot = 0; Built = false; Deep = false; _deep = _relax = -1; _sent.Clear(); _ign.Jump(0); if (Still) { _boot = -1; Built = true; _ign.Jump(1); Fire("ignite"); Fire("travel"); Fire("ready"); } }
     public void Skip() { if (_boot >= 0) { _boot = -1; Built = true; _ign.Jump(1); Fire("ignite"); Fire("travel"); Fire("ready"); } }
     public void Set(State s) { State = s; _pupil.To = s switch { State.Listening => .44f, State.Thinking => .28f, State.Speaking => .34f, _ => .36f }; _voice.To = s is State.Listening or State.Speaking ? 1 : 0; _work.To = s == State.Thinking ? 1 : 0; Mine = s == State.Speaking; }
-    public void Deepen(Func<double>? clock, bool eternal = false) { if (Deep && eternal == Eternal) return; if (!Deep) Skip(); Deep = true; Eternal = eternal; DeepClock = clock; _deep = Still ? Cue.DeepEnd : 0; _relax = -1; _sent.Remove("deep"); _sent.Remove("set"); }
-    public void Relax() { if (!Deep) return; Deep = false; Eternal = false; _deep = -1; _relax = Still ? Cue.RelaxEnd : 0; }
+    public void Deepen(Func<double>? clock, bool eternal = false, bool rinnegan = false) { if (Deep && eternal == Eternal && rinnegan == Rinnegan) return; if (!Deep) Skip(); Deep = true; Eternal = eternal; Rinnegan = rinnegan; DeepClock = clock; _deep = Still ? Cue.DeepEnd : 0; _relax = -1; _sent.Remove("deep"); _sent.Remove("set"); }
+    public void Relax() { if (!Deep) return; Deep = false; Eternal = false; Rinnegan = false; _deep = -1; _relax = Still ? Cue.RelaxEnd : 0; }
     public bool Hud; public void Look(float x, float y) { _look.To = Math.Clamp(x, -1, 1); _lookY.To = Math.Clamp(y, -1, 1); }
     public bool Booting => _boot >= 0; public bool Changing => Deep && _deep < Cue.DeepEnd; public float Flash { get; private set; } public float Red { get; private set; }
 
@@ -31,12 +31,12 @@ public sealed class Oculus(Engine e)
     {
         X.Step(dt); Y.Step(dt); R.Step(dt); _pupil.Step(dt); _voice.Step(dt); _ign.Step(dt); _work.Step(dt); _look.Step(dt); _lookY.Step(dt);
         if (_boot >= 0) { _boot = (float)(BootClock?.Invoke() ?? _boot + dt); if (_boot >= Cue.Ignite) { _ign.To = 1; Fire("ignite"); } if (_boot >= Cue.Travel) Fire("travel"); if (_boot >= Cue.Dock) { _boot = -1; Built = true; Fire("ready"); } }
-        // The Eternal Mangekyo changes five times faster than the first one.
-        if (_deep >= 0) { var rate = Eternal ? 5f : 1f; _deep = DeepClock != null ? (float)DeepClock.Invoke() * rate : _deep + dt * rate; if (_deep >= Cue.Peak) Fire("deep"); if (_deep >= Cue.DeepEnd) { _deep = Cue.DeepEnd; DeepClock = null; Fire("set"); } }
+        // The Eternal Mangekyo changes five times faster than the first one. The Rinnegan is faster still: nine times.
+        if (_deep >= 0) { var rate = Rinnegan ? 9f : Eternal ? 5f : 1f; _deep = DeepClock != null ? (float)DeepClock.Invoke() * rate : _deep + dt * rate; if (_deep >= Cue.Peak) Fire("deep"); if (_deep >= Cue.DeepEnd) { _deep = Cue.DeepEnd; DeepClock = null; Fire("set"); } }
         if (_relax >= 0 && (_relax += dt) > Cue.RelaxEnd) _relax = -1;
         var live = State != State.Ambient || Deep && !Parked || Hud; if (!Still && live) { _turn += dt * (Deep ? .16f : .05f + .25f * _work.V); _run += dt * (.35f + .25f * _work.V); }
-        // The Eternal Mangekyo's pattern keeps turning slowly for as long as it is on, even when nothing else moves.
-        var spin = Deep && Eternal && !Still; if (spin) _spin += dt * .20f;
+        // The Eternal Mangekyo's and the Rinnegan's patterns keep turning slowly for as long as they are on, even when nothing else moves.
+        var spin = Deep && (Eternal || Rinnegan) && !Still; if (spin) _spin += dt * (Rinnegan ? .30f : .20f);
         return _boot >= 0 || Changing || _relax >= 0 || spin || live && !Still || live || !(X.Still && Y.Still && R.Still && _pupil.Still && _voice.Still && _ign.Still && _work.Still && _look.Still && _lookY.Still);
     }
 
@@ -51,14 +51,14 @@ public sealed class Oculus(Engine e)
         float flash = d >= Cue.Peak ? MathF.Exp(-(d - Cue.Peak) / .22f) : d > Cue.Spin ? .30f * run * run : 0; if (d >= 0) foreach (var k in Cue.DeepCage) if (d > k) flash = MathF.Max(flash, .28f * MathF.Exp(-(d - k) / .10f)); if (boot && t >= Cue.Ignite) flash = MathF.Max(flash, MathF.Exp(-(t - Cue.Ignite) / .16f)); Flash = flash;
         float knock = 0; if (boot) foreach (var (k, i) in Cue.Cage.Concat(Cue.Gimbal).Append(Cue.Lens).Select((k, i) => (k, i))) knock += Mo.Knock(t, k) * (i % 2 == 0 ? 1 : -1);
         if (d >= 0) { foreach (var k in Cue.DeepCage.Append(Cue.Unlock)) knock += Mo.Knock(d, k) * .7f; knock += Mo.Knock(d, Cue.Peak) * 1.8f; } if (_relax >= 0) knock += Mo.Knock(_relax, Cue.RelaxLock);
-        e.Sweep = 9; e.Crimson = flood; e.Eternal = Eternal && flood > .01f; if (Still) knock = 0;
-        if (Eternal && d >= Cue.Peak) flash *= 1.6f;
+        e.Sweep = 9; e.Crimson = flood; e.Eternal = Eternal && flood > .01f; e.Rinnegan = Rinnegan && flood > .01f; if (Still) knock = 0;
+        if ((Eternal || Rinnegan) && d >= Cue.Peak) flash *= 1.6f;
 
-        var sway = Still ? 0 : MathF.Sin(_turn * 2.2f) * .07f * (State != State.Ambient || Deep ? 1 : 0); var tone = Vector4.Lerp(Tone.Cyan, Eternal ? new(.78f, .050f, .065f, 1) : Tone.Crimson, flood); var pale = Vector4.Lerp(Tone.Ink, Eternal ? new(1, .36f, .32f, 1) : new(1, .62f, .56f, 1), flood);
+        var sway = Still ? 0 : MathF.Sin(_turn * 2.2f) * .07f * (State != State.Ambient || Deep ? 1 : 0); var tone = Vector4.Lerp(Tone.Cyan, Rinnegan ? new(.62f, .26f, 1f, 1) : Eternal ? new(.78f, .050f, .065f, 1) : Tone.Crimson, flood); var pale = Vector4.Lerp(Tone.Ink, Rinnegan ? new(.86f, .70f, 1, 1) : Eternal ? new(1, .36f, .32f, 1) : new(1, .62f, .56f, 1), flood);
         float gx = _look.V * .36f + sway * .5f, gy = _lookY.V * .30f; var pose = Matrix4x4.CreateScale(s) * Matrix4x4.CreateRotationY(-gx * .85f + knock * .05f) * Matrix4x4.CreateRotationX(gy * .85f + knock * .035f) * Matrix4x4.CreateTranslation(X.V + knock * 1.2f * s * 2, Y.V, knock * 14 * s);
         e.Layer(); float lit = _ign.V, presence = boot ? Mo.Sat(t / .35f) : 1;
         // Something for light to sit against when the desktop behind is white.
-        e.Quad(Fx.Disc, X.V - r * 2.1f, Y.V - r * 2.1f, r * 4.2f, r * 4.2f, Vector4.Lerp(Hud ? new(.006f, .070f, .190f, 1) : Tone.Black, Eternal ? new(.18f, .004f, .008f, 1) : new(.22f, .008f, .020f, 1), flood).Al((small ? .85f : .96f) * presence), new(r * 2.05f, 1, 0, 0), new(r * 4.2f, 0, 0, 0));
+        e.Quad(Fx.Disc, X.V - r * 2.1f, Y.V - r * 2.1f, r * 4.2f, r * 4.2f, Vector4.Lerp(Hud ? new(.006f, .070f, .190f, 1) : Tone.Black, Rinnegan ? new(.06f, .015f, .14f, 1) : Eternal ? new(.18f, .004f, .008f, 1) : new(.22f, .008f, .020f, 1), flood).Al((small ? .85f : .96f) * presence), new(r * 2.05f, 1, 0, 0), new(r * 4.2f, 0, 0, 0));
         e.Quad(Fx.Glow, X.V - r * 2.6f, Y.V - r * 2.6f, r * 5.2f, r * 5.2f, tone.Al(.16f * lit * presence + .22f * flood));
         if (flash > .004f) e.Quad(Fx.Glow, X.V - r * 4.2f, Y.V - r * 4.2f, r * 8.4f, r * 8.4f, tone.Al(flash * .55f));
 
@@ -102,11 +102,11 @@ public sealed class Oculus(Engine e)
         }
         if (_work.V > .01f) { Ring(101 + open * 12, 2.6f, _run % 1, -.24f, pale.Al(_work.V), .9f, -7, I, 1); Ring(101 + open * 12, 2.6f, (_run + .5f) % 1, -.14f, pale.Al(_work.V * .8f), .9f, -7, I, 1); }
         if (d > Cue.Peak && d < Cue.Peak + .7f && !Still) { var u = (d - Cue.Peak) / .7f; Ring(112 + 130 * Mo.Out(u), 3 * (1 - u) + .6f, 0, 1, tone.Al((1 - u) * (1 - u)), .5f, -10, I); }
-        if (Eternal && d >= 0 && !Still)
+        if ((Eternal || Rinnegan) && d >= 0 && !Still)
         {
-            // The Eternal Mangekyo's own mark: three fast shockwave rings, then three blades that keep turning while it is on.
-            for (int i = 0; i < 3; i++) { var u = (d - Cue.Peak - i * .05f) / .55f; if (u is > 0 and < 1) Ring(104 + i * 34 + 210 * Mo.Out(u), 4.2f * (1 - u) + .5f, 0, 1, tone.Al((1 - u) * (1 - u)), .55f, -10 - i, I); }
-            if (flood > .05f) for (int i = 0; i < 3; i++) Ring(126 + open * 16, 6.5f, i / 3f + _turn * .22f + _spin * .45f, .20f, tone.Al(.80f * flood), .45f + .5f * flash, -9, I);
+            // The Eternal Mangekyo's and the Rinnegan's own mark: three fast shockwave rings, then three blades that keep turning while on.
+            for (int i = 0; i < (Rinnegan ? 6 : 3); i++) { var u = (d - Cue.Peak - i * .05f) / .55f; if (u is > 0 and < 1) Ring(104 + i * 30 + 210 * Mo.Out(u), (Rinnegan ? 5.4f : 4.2f) * (1 - u) + .5f, 0, 1, tone.Al((1 - u) * (1 - u)), .60f, -10 - i, I); }
+            if (flood > .05f) for (int i = 0; i < (Rinnegan ? 6 : 3); i++) Ring(126 + open * 16, Rinnegan ? 8.2f : 6.5f, i / (Rinnegan ? 6f : 3f) + _turn * .22f + _spin * .45f, Rinnegan ? .17f : .20f, tone.Al((Rinnegan ? 1.0f : .80f) * flood), .55f + .6f * flash, -9, I);
         }
         // Light leaves the eye in a streak when a mark lands and when the wheel locks.
         if (flood > .2f && d >= 0) { float st = MathF.Max(flash, .13f * flood); e.Quad(Fx.Flare, X.V - r * 3.6f, Y.V - r * .62f, r * 7.2f, r * .9f, Tone.Crimson.Al(Mo.Sat(st * 1.1f)), new(.16f + .22f * flash, -.9f, 0, 0), z: -30 * s); }

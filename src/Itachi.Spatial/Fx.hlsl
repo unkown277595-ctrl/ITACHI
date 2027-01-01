@@ -1,6 +1,6 @@
 // Everything V2 draws. Colours are display-referred and premultiplied, because that is how the desktop compositor blends.
 // Units are pixels: x right, y down, z away from the viewer. z = 0 lands exactly on the pixel grid.
-cbuffer F : register(b0) { row_major float4x4 vp; float4 scr; float4 mood; float4 extra; };  // scr: w, h, time, scale   mood: advanced, sweep, original eye, eye distance   extra.x: Eternal Mangekyo
+cbuffer F : register(b0) { row_major float4x4 vp; float4 scr; float4 mood; float4 extra; };  // scr: w, h, time, scale   mood: advanced, sweep, original eye, eye distance   extra.x: Eternal Mangekyo   extra.y: Rinnegan
 cbuffer O : register(b1) { row_major float4x4 world; float4 col, a, b, c; };
 cbuffer H : register(b2) { float4 hist[24]; };                                          // the last 96 real sound levels, newest first
 Texture2D tex : register(t0); Texture2D tex2 : register(t1); SamplerState lin : register(s0);
@@ -14,7 +14,7 @@ I vs(V v) { I o; float4 w = mul(float4(v.p, 1), world); o.h = mul(w, vp); o.w = 
 float hash(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
 float noise(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); return lerp(lerp(hash(i), hash(i + float2(1, 0)), f.x), lerp(hash(i + float2(0, 1)), hash(i + 1), f.x), f.y); }
 float ease(float t) { t = saturate(t); return t * t * (3 - 2 * t); }
-float3 accent() { return extra.x > .5 ? lerp(CYAN, float3(.74, .045, .055), mood.x) : lerp(CYAN, mood.z > .5 ? GOLD : CRIM, mood.x); }
+float3 accent() { return extra.y > .5 ? lerp(CYAN, float3(.66, .30, 1.0), mood.x) : extra.x > .5 ? lerp(CYAN, float3(.74, .045, .055), mood.x) : lerp(CYAN, mood.z > .5 ? GOLD : CRIM, mood.x); }
 
 // ---- Machined titanium under two studio softboxes ----------------------------------------------------------------------
 float3 env(float3 r)
@@ -167,7 +167,32 @@ float eternal(float r, float th, float3 on)
     }
     return d + (1 - g) * .07;
 }
-float inkAt(float2 e, Eye y) { float r = length(e) / .945, th = atan2(e.x, -e.y) - y.ang; if (extra.x > .5) return eternal(r, th, y.on); if (mood.z > .5) return lattice(r, th, y); return melt(marks(r, th, y.on), wheel(r, th), y.m); }
+// One curved mark on a ring: a round head with a tail that sweeps behind it, thinner toward the end.
+float tomoe(float r, float th, float R, float a, float z)
+{
+    float t = th - a, x = r * sin(t), y = r * cos(t);
+    float d = length(float2(x, y - R)) - z;
+    if (t > 0 && t < 1.05) { float s = t / 1.05; d = min(d, (abs(length(float2(x, y)) - (R + z * .9 * s)) - z * pow(1 - s, .75)) * .9); }
+    return d;
+}
+// The Rinnegan, like the reference drawing: a black eye with a thick outer ring, a thin ring, two inner rings that each carry three curved marks, and a centre dot.
+float rinnegan(float r, float th, float3 on)
+{
+    float g = saturate(on.x * 1.35); if (g < .02) return .3;
+    float d = abs(r - .880) - .040;                 // thick outer ring
+    d = min(d, abs(r - .737) - .014);               // thin ring
+    d = min(d, abs(r - .576) - .014);               // ring with three marks
+    d = min(d, abs(r - .408) - .014);               // inner ring with three marks
+    d = min(d, r - .080);                           // centre dot
+    [unroll] for (int k = 0; k < 3; k++)
+    {
+        float a1 = k * TAU / 3 + .35;
+        d = min(d, tomoe(r, th, .576, a1, .070) * g + (1 - g) * .07);
+        d = min(d, tomoe(r, th, .408, a1 + 1.05, .056) * g + (1 - g) * .07);
+    }
+    return d + (1 - g) * .07;
+}
+float inkAt(float2 e, Eye y) { float r = length(e) / .945, th = atan2(e.x, -e.y) - y.ang; if (extra.y > .5) return rinnegan(r, th, y.on); if (extra.x > .5) return eternal(r, th, y.on); if (mood.z > .5) return lattice(r, th, y); return melt(marks(r, th, y.on), wheel(r, th), y.m); }
 float relief(float2 e, Eye y)
 {
     float r = length(e), z = -.30 * (1 - r * r); float hole = lerp(y.pupil, .212, y.red); z -= .20 * smoothstep(hole + .02, hole - .05, r) * (1 - y.m) ;
@@ -181,7 +206,7 @@ float4 ps_iris(I i) : SV_Target
     float3 N = float3(p, sqrt(saturate(1 - r0 * r0))), ray = normalize(float3(p * .16, -1)); float sy = sin(col.g), cy = cos(col.g), sx = sin(col.b), cx = cos(col.b);
     float3 F = float3(sy * cx, sx, cy * cx), X = float3(cy, 0, -sy), Y = normalize(float3(0, 1, 0) - F * F.y); X = normalize(X - F * dot(X, F)); float3x3 to = float3x3(X, Y, F);
     float3 n = mul(to, N), v = mul(to, ray), Lw = normalize(float3(-.50, -.62, .60)), L = mul(to, Lw); Eye y; y.ang = col.r; y.red = saturate(a.z * 1.4 - .2); y.m = c.w; y.blur = b.w; y.pupil = a.y; y.on = c.xyz; const float Z0 = .60, RI = .80;
-    float3 glow = lerp(CYAN, float3(1, .10, .10), a.z), k; float lit = .30 + .70 * a.x;
+    float3 glow = lerp(CYAN, extra.y > .5 ? float3(.70, .34, 1.0) : float3(1, .10, .10), a.z), k; float lit = .30 + .70 * a.x;
     if (n.z > Z0)
     {
         float3 d = refract(v, n, 1 / 1.22); float3 q = n; float t0 = (n.z - (Z0 + .12)) / max(-d.z, .2); q += d * max(t0, 0); float dt = (.12 + .46) / 30 / max(-d.z, .2); float3 last = q; bool hit = false;
@@ -196,7 +221,7 @@ float4 ps_iris(I i) : SV_Target
         k *= lerp(1, .40, ease((r - .62) / .38)); k = lerp(k, float3(.001, .008, .024) + float3(.45, .85, 1.1) * exp(-r * r / (.0016 + .006 * a.w + .02 * b.y)) * a.x * 1.4, smoothstep(a.y + w1, a.y - w1, r)); k += CYAN * exp(-pow((r - a.y) / .016, 2)) * .55 * a.x;
         if (a.z > .001)
         {
-            float th = atan2(e.x, -e.y) - col.r, m = c.w; float3 g = lerp(float3(.46, .008, .018), float3(.95, .070, .060), ease((r - .14) / .42)); g *= .80 + .42 * fib; float band = smoothstep(.775 - w1, .775 + w1, r); g = lerp(g, float3(.34, .022, .060) * (.85 + .35 * fib), band * lerp(.62, 1, m));
+            float th = atan2(e.x, -e.y) - col.r, m = c.w; float3 g = extra.y > .5 ? lerp(float3(.010, .002, .030), float3(.180, .060, .420), ease((r - .14) / .42)) : lerp(float3(.46, .008, .018), float3(.95, .070, .060), ease((r - .14) / .42)); g *= .80 + .42 * fib; float band = smoothstep(.775 - w1, .775 + w1, r); g = lerp(g, (extra.y > .5 ? float3(.090, .020, .220) : float3(.34, .022, .060)) * (.85 + .35 * fib), band * lerp(.62, 1, m));
             float ta = frac(th / TAU * 60), tk = smoothstep(.5 * w1 * 60 / (TAU * max(r, .1)) + .10, .06, abs(ta - .5)), dial = smoothstep(.040, .040 - w1, abs(r - .405)) * tk * saturate(c.z) * (1 - m) * .75;
             float sect = wrap((th - .90) * 3) / 3, ar = smoothstep(.40, .37, abs(sect)), tb = frac(sect / .105 + .5), bow = r - .715 + sect * sect * .10; float scale_ = (smoothstep(.006 + w1, .006, abs(bow)) + smoothstep(.5 * w1 / (.105 * .7) + .07, .05, abs(tb - .5)) * step(0, bow) * smoothstep(.062, .062 - w1, bow)) * ar * ease(m * 2 - 1);
             float ink = 0; int cnt = b.w > .004 ? 12 : 1; [loop] for (int j = 0; j < cnt; j++) { Eye y1 = y; y1.ang += cnt > 1 ? ((j + .5) / cnt - .5) * b.w : 0; ink += smoothstep(w1 * .8, -w1 * .8, inkAt(e, y1)); } ink /= cnt;
@@ -204,16 +229,19 @@ float4 ps_iris(I i) : SV_Target
             g *= (.52 + .72 * dif) * (1 - .62 * sh); g += float3(1, .16, .10) * exp(-pow((r - .50) / .20, 2)) * .16 * (1 - band); g = lerp(g, float3(.05, .003, .008), saturate(max(dial, scale_)) * .9);
             float3 metal = float3(.012, .004, .007) + float3(.07, .026, .030) * dif * dif + float3(1, .80, .78) * pow(saturate(dot(nn, H)), 90) * .30 + float3(1, .10, .08) * pow(1 - saturate(nn.z), 1.6) * .85;     // black, polished, edges catching the red around them
             if (extra.x > .5) metal = float3(.005, .002, .003) + float3(.038, .014, .018) * dif * dif + float3(1, .85, .83) * pow(saturate(dot(nn, H)), 90) * .34 + float3(.52, .035, .035) * pow(1 - saturate(nn.z), 1.6) * .30;   // Eternal Mangekyo: near-black polished lines, like ink with a fine edge light
+            if (extra.y > .5) metal = float3(.22, .045, .52) * (.50 + .70 * dif) + float3(.94, .74, 1.0) * pow(saturate(dot(nn, H)), 60) * .55 + float3(.62, .30, 1.0) * pow(1 - saturate(nn.z), 1.4) * .60;   // Rinnegan: bright violet rings with a pale edge light
             float hollow = smoothstep(.235, .20, r) * (1 - m); metal = lerp(metal, float3(.004, .001, .002), hollow); g = lerp(g, metal, ink);
+            // Rinnegan, like the reference photo: a flat black eye with vivid purple rings, marks and centre dot.
+            if (extra.y > .5) { float3 ring = float3(.72, .20, 1.0) * (.88 + .18 * dif) + float3(1, .88, 1) * pow(saturate(dot(nn, H)), 60) * .28; g = lerp(float3(.006, .001, .012) + float3(.050, .010, .105) * exp(-r * 2.4) + float3(.16, .05, .38) * exp(-pow((r - .985) / .09, 2)), ring, saturate(ink * 1.15)); }
             float ge = .165 * ease((m - .72) / .28), gm = smoothstep(ge + w1, ge - w1, r) * step(.001, ge); g = lerp(g, float3(.95, .060, .055) * (.55 + .70 * dif) + pow(saturate(dot(nn, H)), 24) * .5, gm);
-            g *= 1 + .18 * a.w; g += float3(1, .25, .18) * front * 1.4; k = lerp(k, g, red);
+            g *= 1 + .18 * a.w; g += (extra.y > .5 ? float3(.72, .44, 1.0) : float3(1, .25, .18)) * front * 1.4; k = lerp(k, g, red);
         }
         k *= lerp(1, .12, smoothstep(.93, 1.0, r)); k += glow * exp(-pow((r - .985) / .020, 2)) * .55 * lit;                                        // the seat the dome is held in
-        k += lerp(CYAN, float3(1.3, .35, .28), a.z) * b.y * exp(-r * r * 3.2) * .8;
+        k += lerp(CYAN, extra.y > .5 ? float3(1.05, .62, 1.5) : float3(1.3, .35, .28), a.z) * b.y * exp(-r * r * 3.2) * .8;
     }
     else
     {   // the ball around it: dark, glossy, with a few fine lines cut into it
-        k = lerp(float3(.008, .030, .068), float3(.050, .006, .012), a.z) * (.5 + 1.6 * saturate(dot(n, L))); float la = atan2(n.x, -n.y) / TAU; float ln = exp(-pow((n.z - .47) / .010, 2)) + .6 * exp(-pow((n.z - .20) / .008, 2)); float tick = smoothstep(.16, .08, abs(frac(la * 48) - .5)) * step(.30, n.z) * step(n.z, .40);
+        k = lerp(float3(.008, .030, .068), extra.y > .5 ? float3(.030, .008, .070) : float3(.050, .006, .012), a.z) * (.5 + 1.6 * saturate(dot(n, L))); float la = atan2(n.x, -n.y) / TAU; float ln = exp(-pow((n.z - .47) / .010, 2)) + .6 * exp(-pow((n.z - .20) / .008, 2)); float tick = smoothstep(.16, .08, abs(frac(la * 48) - .5)) * step(.30, n.z) * step(n.z, .40);
         k += glow * (ln * .55 + tick * .38) * lit; k += glow * .30 * exp(-(Z0 - n.z) / .07) * lit;
     }
     // the dome and the ball share one polished surface, and the room in it stays put while the eye turns under it

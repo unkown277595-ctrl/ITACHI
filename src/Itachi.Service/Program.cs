@@ -38,7 +38,7 @@ public sealed class Host : IDisposable
         k.On("panels", a => { k.Panels = (int)(a.Num("n") ?? -1); return Done; }); k.On("warm", _ => { k.Local.Warm(); return Done; }); k.On("continue", async _ => await k.Assistant.Ask("continue", "typed"));
         // The owner clicked a tab or a card in the explainer, or closed it.
         k.On("guide", a => { if (a.Bool("closed") == true) { k.Voice?.Pause(); k.Explainer.Closed(); } else if (k.Explainer.Now != null) { var at = ((int)(a.Num("tab") ?? 0), (int)(a.Num("card") ?? 0)); if (k.Voice != null) _ = k.Voice.Tour(at, "en"); else k.Explainer.Point(at.Item1, at.Item2); } return Done; });
-        k.On("sharingan", a => { k.Assistant.Eye(a.Bool("on") != false, a.Bool("eternal") == true); return Done; });
+        k.On("sharingan", a => { k.Assistant.Eye(a.Bool("on") != false, a.Bool("eternal") == true, a.Bool("rinnegan") == true); return Done; });
         k.On("stop", _ => { Emergency("a command"); return Done; }); k.On("resume", _ => { k.Guardian.Resume(Origin.Owner); return Done; });
         k.On("quit", a => { k.Pipe.Broadcast("quit"); _ = Task.Delay(250).ContinueWith(t => _quit.TrySetResult()); return Done; });
         k.On("brief", _ => { var p = k.Plan(); var b = k.Briefer.Start(p, k.Issues(p), null, null); k.Show(b.Scene); return Task.FromResult<object?>(b.Spoken); });
@@ -92,7 +92,7 @@ public sealed class Host : IDisposable
         if (a.Str("role") == "shell") { Desk.Own.Add((uint)a.Num("pid")!); _hidden = false; if (!k.Settings.Flag("itachi.on", true)) _ = Task.Delay(300).ContinueWith(_ => { k.Pipe.Broadcast("hide", new { on = true }); }); }
         if (a.Str("role") == "shell") Setup(); var animate = k.Settings.Get("startup.sequence", "full"); var quiet = k.Attention.Mode(k.Presence).Mode is not (Quiet.None or Quiet.Break);
         var wake = a.Bool("first") == true && animate != "off" && !quiet && !_greeted; if (a.Bool("first") == true && !wake && a.Str("role") == "shell") _ = Task.Delay(900).ContinueWith(_ => Greet());
-        return Task.FromResult<object?>(new { still = k.Settings.Flag("motion.reduced"), eye = k.Settings.Get("eye", "sharingan"), volume = new { @interface = k.Settings.Number("volume.interface", .7), startup = k.Settings.Number("volume.startup", .8) }, mute = k.Settings.Flag("mute"), wake, sharingan = k.Assistant.Mangekyo, eternal = k.Assistant.Eternal });
+        return Task.FromResult<object?>(new { still = k.Settings.Flag("motion.reduced"), eye = k.Settings.Get("eye", "sharingan"), volume = new { @interface = k.Settings.Number("volume.interface", .7), startup = k.Settings.Number("volume.startup", .8) }, mute = k.Settings.Flag("mute"), wake, sharingan = k.Assistant.Mangekyo, eternal = k.Assistant.Eternal, rinnegan = k.Assistant.Rinnegan });
     }
 
     /// <summary>The first time, when nothing can think or speak yet, the settings window opens on its first page. Never again once it was shown.</summary>

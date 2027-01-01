@@ -78,25 +78,29 @@ public sealed partial class Assistant
     public bool Mangekyo { get; private set; }
     /// <summary>On while the owner has the Eternal Mangekyo. It answers faster than the first one and its eye burns a deeper red.</summary>
     public bool Eternal { get; private set; }
+    /// <summary>On while the owner has the Rinnegan, the last form. It shows violet rings and opens the Agency Agents skill.</summary>
+    public bool Rinnegan { get; private set; }
     public static string Clip => Path.Combine(Paths.Data, "voice", "mangekyo.wav");
     /// <summary>The owner chose ITACHI's original eye, so nothing here calls it a Sharingan.</summary>
     bool Own => k.Settings.Get("eye") == "original";
     /// <returns>True when the owner's own recording will be heard, so nothing else needs to be said.</returns>
-    public bool Eye(bool on, bool eternal = false)
+    public bool Eye(bool on, bool eternal = false, bool rinnegan = false)
     {
-        // The Eternal Mangekyo is the next step: it can only be turned on while the Mangekyo Sharingan is already on.
+        // The Eternal Mangekyo is the next step: it can only be turned on while the Mangekyo Sharingan is already on. The Rinnegan needs the Eternal one.
         if (on && eternal && !Mangekyo) return false;
-        var want = on && eternal; var again = on == Mangekyo && want == Eternal && k.Clock.Now - _eyed < TimeSpan.FromSeconds(6); _eyed = k.Clock.Now; Mangekyo = on; Eternal = want; var clip = !Own && File.Exists(Clip);
-        if (!again) { k.Pipe.Broadcast("sharingan", new { on, eternal = want, clip = on && clip ? Clip : null, gain = k.Settings.Number("volume.voice", .9) }); k.Events.Publish("sharingan", new { on, eternal = want }, Origin.Owner, "owner"); } return on && clip && k.Pipe.Clients > 0 && !k.Settings.Flag("mute");
+        if (on && rinnegan && !Eternal) return false;
+        var want = on && (eternal || rinnegan); var wantR = on && rinnegan; var again = on == Mangekyo && want == Eternal && wantR == Rinnegan && k.Clock.Now - _eyed < TimeSpan.FromSeconds(6); _eyed = k.Clock.Now; Mangekyo = on; Eternal = want; Rinnegan = wantR; var clip = !Own && File.Exists(Clip);
+        if (!again) { if (wantR) Itachi.Service.Agency.Warm(); k.Pipe.Broadcast("sharingan", new { on, eternal = want, rinnegan = wantR, clip = on && clip ? Clip : null, gain = k.Settings.Number("volume.voice", .9) }); k.Events.Publish("sharingan", new { on, eternal = want, rinnegan = wantR }, Origin.Owner, "owner"); } return on && clip && k.Pipe.Clients > 0 && !k.Settings.Flag("mute");
     }
     Reply Eye(Intent i, string g)
     {
-        var on = i["on"] == "1"; var eternal = on && i["eternal"] == "1";
+        var on = i["on"] == "1"; var eternal = on && i["eternal"] == "1"; var rinnegan = on && i["rinnegan"] == "1";
         // From normal form, the Eternal Mangekyo cannot start. The Mangekyo Sharingan comes first.
-        if (on && eternal && !Mangekyo) return new(L(g, "Activate the Mangekyō Sharingan first.", "Pehle Mangekyo Sharingan chalu kijiye.", "पहले मांगेक्यो शारिंगन चालू कीजिए।", "پہلے مانگیکیو شیئرنگن آن کیجیے۔"), null, g, "sharingan", Ok: false);
-        var heard = Eye(on, eternal);
-        // Turning the Sharingan or the Eternal one on is silent: the eye and its sound do the talking. Deep focus and switching off still answer.
-        var text = on ? eternal || i["named"] == "1" ? "" : Own ? L(g, "Deep focus.", "Deep focus.", "डीप फ़ोकस।", "گہری توجہ۔") : L(g, "Mangekyō Sharingan.", "Mangekyo Sharingan.", "मांगेक्यो शारिंगन।", "مانگیکیو شیئرنگن۔") : L(g, "Back to normal.", "Normal mode.", "सामान्य मोड।", "عام حالت میں واپس۔");
+        if (on && rinnegan && !Eternal) return new(L(g, "Activate the Eternal Mangekyō Sharingan first.", "Pehle Eternal Mangekyo Sharingan chalu kijiye.", "पहले इटरनल मांगेक्यो शारिंगन चालू कीजिए।", "پہلے ایٹرنل مانگیکیو شیئرنگن آن کیجیے۔"), null, g, "sharingan", Ok: false);
+        if (on && eternal && !rinnegan && !Mangekyo) return new(L(g, "Activate the Mangekyō Sharingan first.", "Pehle Mangekyo Sharingan chalu kijiye.", "पहले मांगेक्यो शारिंगन चालू कीजिए।", "پہلے مانگیکیو شیئرنگن آن کیجیے۔"), null, g, "sharingan", Ok: false);
+        var heard = Eye(on, eternal, rinnegan);
+        // Turning the Sharingan, the Eternal one or the Rinnegan on is silent: the eye and its sound do the talking. Deep focus and switching off still answer.
+        var text = on ? rinnegan || eternal || i["named"] == "1" ? "" : Own ? L(g, "Deep focus.", "Deep focus.", "डीप फ़ोकस।", "گہری توجہ۔") : L(g, "Mangekyō Sharingan.", "Mangekyo Sharingan.", "मांगेक्यो शारिंगन।", "مانگیکیو شیئرنگن۔") : L(g, "Back to normal.", "Normal mode.", "सामान्य मोड।", "عام حالت میں واپس۔");
         return new(text, null, g, "sharingan", Ok: true);
     }
 }

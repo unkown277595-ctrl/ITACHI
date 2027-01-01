@@ -156,7 +156,7 @@ public static class Wav
 public interface ITalk { string Id { get; } bool Available { get; } IAsyncEnumerable<float[]> Speak(string text, string lang, CancellationToken c); }
 
 /// <summary>The offline voice: Kokoro on the processor, one sentence at a time, so it starts before it has finished.</summary>
-public sealed class LocalVoice(Settings settings, Func<bool>? stern = null) : ITalk, IDisposable
+public sealed class LocalVoice(Settings settings, Func<bool>? stern = null, Func<bool>? swift = null) : ITalk, IDisposable
 {
     OfflineTts? _t; Phonemes? _p; readonly SemaphoreSlim _gate = new(1); readonly Dictionary<string, float[]> _short = []; long _used;
     public string Id => "kokoro"; public bool Available => File.Exists(Where.Kokoro("model.onnx")); public bool Loaded => _t != null;
@@ -167,8 +167,8 @@ public sealed class LocalVoice(Settings settings, Func<bool>? stern = null) : IT
         var c = new OfflineTtsConfig(); var k = c.Model; k.Kokoro.Model = Where.Kokoro("model.onnx"); k.Kokoro.Voices = Where.Kokoro("voices.bin"); k.Kokoro.Tokens = Where.Kokoro("tokens.txt"); k.Kokoro.Lexicon = Where.Kokoro("lexicon-gb-en.txt"); k.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 2, 4); k.Provider = "cpu"; c.Model = k; c.MaxNumSentences = 1; _t = new(c);
     }
     public async Task Warm() { await _gate.WaitAsync(); try { await Task.Run(() => { Load(); Make("ɛm.", 26); }); } finally { _gate.Release(); } }
-    // In the Eternal Mangekyo the offline voice speaks a little slower and heavier, so it sounds serious and cold.
-    float[] Make(string p, int voice) { var speed = (float)settings.Number("voice.speed", 1) * (stern?.Invoke() == true ? .86f : 1f); var s = _t!.GenerateWithConfig("", new OfflineTtsGenerationConfig { Sid = voice, Speed = speed, PhonemeCodepoints = [[.. p.Select(x => (int)x)]] }, null).Samples ?? []; return Trimmed(s, p[^1] is ',' ? .10 : .24); }
+    // In the Eternal Mangekyo the offline voice speaks a little slower and heavier. In the Rinnegan it speaks faster still than the normal voice, so it sounds quick and sure.
+    float[] Make(string p, int voice) { var speed = (float)settings.Number("voice.speed", 1) * (swift?.Invoke() == true ? 1.12f : stern?.Invoke() == true ? .86f : 1f); var s = _t!.GenerateWithConfig("", new OfflineTtsGenerationConfig { Sid = voice, Speed = speed, PhonemeCodepoints = [[.. p.Select(x => (int)x)]] }, null).Samples ?? []; return Trimmed(s, p[^1] is ',' ? .10 : .24); }
     static float[] Trimmed(float[] s, double tail) { int a = 0, b = s.Length - 1; while (a < b && Math.Abs(s[a]) < .012f) a++; while (b > a && Math.Abs(s[b]) < .012f) b--; a = Math.Max(0, a - 360); b = Math.Min(s.Length - 1, b + 480); var o = new float[b - a + 1 + (int)(Speaker.Rate * tail)]; Array.Copy(s, a, o, 0, b - a + 1); return o; }
     public int VoiceFor(string lang) => (int)(lang is "hi" or "hinglish" ? settings.Number("voice.local.hi", 33) : settings.Number("voice.local.en", 26));
 

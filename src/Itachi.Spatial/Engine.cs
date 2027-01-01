@@ -34,6 +34,8 @@ public sealed unsafe class Engine : IDisposable
     public bool Original;
     /// <summary>The Eternal Mangekyo: a deeper red and its own three-ringed pattern.</summary>
     public bool Eternal;
+    /// <summary>The Rinnegan: violet rings on a black eye, and the whole interface turns violet.</summary>
+    public bool Rinnegan;
     public float Time, Crimson, Sweep = 9, Bloom = .85f; public readonly float[] Levels = new float[96]; public Matrix4x4 World = Matrix4x4.Identity; public float Alpha = 1;
 
     public Engine(int w, int h)
@@ -75,7 +77,7 @@ public sealed unsafe class Engine : IDisposable
     {
         float cx = W * .5f, cy = H * .5f; const float z0 = 1300, sc = 6.2e-4f;
         // Pixels at z = 0 map to themselves; w grows with depth, which is all perspective is.
-        var vp = new Matrix4x4(1 / cx, 0, 0, 0, 0, -1 / cy, 0, 0, 0, 0, sc, 1 / Eye, -1, 1, sc * z0, 1); var k = new FrameK { Vp = vp, Scr = new(W, H, Time, 1), Mood = new(Crimson, Sweep, Original ? 1 : 0, Eye), Extra = new(Eternal ? 1 : 0, 0, 0, 0) };
+        var vp = new Matrix4x4(1 / cx, 0, 0, 0, 0, -1 / cy, 0, 0, 0, 0, sc, 1 / Eye, -1, 1, sc * z0, 1); var k = new FrameK { Vp = vp, Scr = new(W, H, Time, 1), Mood = new(Crimson, Sweep, Original ? 1 : 0, Eye), Extra = new(Eternal ? 1 : 0, Rinnegan ? 1 : 0, 0, 0) };
         _c.UpdateSubresource(in k, _fk); fixed (float* l = Levels) _c.UpdateSubresource(_hk, 0, null, (nint)l, 0, 0);
         _c.ClearRenderTargetView(_msv, new Color4(0, 0, 0, 0)); Layer(); _c.OMSetRenderTargets(_msv, _z); _c.RSSetViewport(0, 0, W, H); _c.RSSetState(_rs); _c.IASetPrimitiveTopology(PrimitiveTopology.TriangleList); _c.IASetInputLayout(_il);
         _c.VSSetShader(_vs); _c.VSSetConstantBuffer(0, _fk); _c.VSSetConstantBuffer(1, _ok); _c.PSSetConstantBuffer(0, _fk); _c.PSSetConstantBuffer(1, _ok); _c.PSSetConstantBuffer(2, _hk); _c.PSSetSampler(0, _lin); _last = (Fx)(-1); World = Matrix4x4.Identity; Alpha = 1;
@@ -87,7 +89,11 @@ public sealed unsafe class Engine : IDisposable
     {
         col.W *= Alpha; if (col.W <= .002f) return;
         if (Original && fx != Fx.Iris && col.X > col.Z) col.Y += (Math.Max(col.Y, col.X * .64f) - col.Y) * Mo.Sat(Crimson);
-        // In the Eternal Mangekyo every window, tab and caption around the eye turns dark red. The eye itself keeps its own red.
+        // In the Rinnegan every window, tab and caption around the eye turns deep violet. In the Eternal Mangekyo it turns dark red. The eye itself keeps its own colour.
+        else if (Rinnegan && !Original && fx != Fx.Iris)
+        {
+            var l = MathF.Max(col.X, MathF.Max(col.Y, col.Z)); col = Vector4.Lerp(col, new Vector4(l * .58f, l * .30f, l * 1.0f, col.W), Mo.Sat(Crimson) * .88f);
+        }
         else if (Eternal && !Original && fx != Fx.Iris)
         {
             var l = MathF.Max(col.X, MathF.Max(col.Y, col.Z)); col = Vector4.Lerp(col, new Vector4(l * .76f, l * .070f, l * .090f, col.W), Mo.Sat(Crimson) * .88f);

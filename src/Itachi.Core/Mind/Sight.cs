@@ -16,6 +16,9 @@ public static partial class Sharingan
     [GeneratedRegex(@"deep\s*focus|डीप", RegexOptions.IgnoreCase)] private static partial Regex Quiet();
     /// <summary>Whether the owner named the Sharingan itself, rather than the original deep focus eye.</summary>
     public static bool Named(string text) => Eye().IsMatch(text) && !Quiet().IsMatch(text);
+    [GeneratedRegex(@"(?<!\w)r[ie]+n+[eia]*g+[ao]?n+\w*|(?<!\w)(?:रि|री|रे)न+[ेैा]?[गक]?[ेी]?[नण]+\w*", RegexOptions.IgnoreCase)] private static partial Regex RinneganName();
+    /// <summary>Whether the owner asked for the Rinnegan, the last form, instead of the Sharingan or the Eternal one.</summary>
+    public static bool Rinnegan(string text) => RinneganName().IsMatch(text);
     [GeneratedRegex(@"(?<!\w)(?:on|activate\w*|enable|start|turn|switch|use|show|mode|chalu|chaalu|dikha\w*|khol\w*|laga\w*|ऑन|ओन|आन|चालू|एक्टिवेट|मोड|शुरू|दिखा\w*|लगा\w*|खोल\w*|जगा\w*)(?!\w)", RegexOptions.IgnoreCase)] private static partial Regex On();
     [GeneratedRegex(@"(?<!\w)(?:what|who|why|how|when|which|tell me|explain|about|video|episode|search|remind|jab|agar|kya|kaise|kyon|क्या|कैसे|क्यों|कौन|जब|अगर|बताओ|वीडियो|सर्च)(?!\w)", RegexOptions.IgnoreCase)] private static partial Regex Talk();
 
@@ -24,7 +27,7 @@ public static partial class Sharingan
     {
         var t = text.Normalize().Trim(); if (t.Length is 0 or > 120) return null;
         // "क्यों" is how the recogniser often writes the end of Mangekyo, so that word is taken out before looking for a question.
-        var wheel = Wheel().IsMatch(t); var rest = Wheel().Replace(t, " "); var eye = Eye().IsMatch(rest);
+        var wheel = Wheel().IsMatch(t); var rest = Wheel().Replace(t, " "); var rin = RinneganName().IsMatch(rest); var eye = Eye().IsMatch(rest) || rin;
         if (!eye && !wheel || Talk().IsMatch(rest)) return null; var words = t.Split([' ', ',', '.', '!', '।'], StringSplitOptions.RemoveEmptyEntries).Length; if (words > 14) return null;
         if (Off().IsMatch(rest)) return false;
         if (On().IsMatch(Eye().Replace(rest, " "))) return true;

@@ -28,6 +28,11 @@ public class SightTests : IDisposable
     [InlineData("eternal mangekyou sharingan activate", true)]
     [InlineData("Eternal Mangekyo Sharingan activate", true)]
     [InlineData("eternal mangekyou sharingan off", false)]
+    [InlineData("activate rinnegan", true)]
+    [InlineData("Activate Rennigan", true)]
+    [InlineData("rinnegan on", true)]
+    [InlineData("rinnegan off", false)]
+    [InlineData("rinnegan band karo", false)]
     [InlineData("मांगेक्यू शारिंगान मोड ऑन कर", true)]
     [InlineData("मांगे क्यों शारिंगन मोड ऑन", true)]
     [InlineData("शारिंगन ऑन करो", true)]
@@ -58,6 +63,17 @@ public class SightTests : IDisposable
         r = await k.Assistant.Ask("eternal mangekyou sharingan activate", "cli", false); Assert.True(r.Ok); Assert.True(k.Assistant.Mangekyo); Assert.True(k.Assistant.Eternal); Assert.Equal("", r.Text);
         await k.Assistant.Ask("mangekyou sharingan on", "cli", false); Assert.True(k.Assistant.Mangekyo); Assert.False(k.Assistant.Eternal);
         await k.Assistant.Ask("eternal mangekyou sharingan activate", "cli", false); await k.Assistant.Ask("sharingan off", "cli", false); Assert.False(k.Assistant.Mangekyo); Assert.False(k.Assistant.Eternal); Assert.Equal(0, _mind.Calls);
+    }
+
+    [Fact] public async Task The_Rinnegan_comes_after_the_Eternal_Mangekyo_and_only_then_opens_its_skill()
+    {
+        bool Offered() => Tools.For(k, k.Assistant, "test", "en", new Run(), (_, _) => { }, _ => { }).Any(t => t.Name == "agency_agent");
+        var r = await k.Assistant.Ask("activate rinnegan", "cli", false); Assert.False(r.Ok); Assert.Equal("sharingan", r.Intent); Assert.False(k.Assistant.Rinnegan); Assert.False(Offered());
+        await k.Assistant.Ask("activate sharingan", "cli", false); await k.Assistant.Ask("activate eternal sharingan", "cli", false);
+        r = await k.Assistant.Ask("Activate Rennigan", "cli", false); Assert.True(r.Ok); Assert.True(k.Assistant.Mangekyo); Assert.True(k.Assistant.Eternal); Assert.True(k.Assistant.Rinnegan); Assert.Equal("", r.Text); Assert.True(Offered());
+        // Going back one step closes the Rinnegan's skill again.
+        r = await k.Assistant.Ask("eternal mangekyou sharingan activate", "cli", false); Assert.True(r.Ok); Assert.True(k.Assistant.Eternal); Assert.False(k.Assistant.Rinnegan); Assert.False(Offered());
+        await k.Assistant.Ask("activate rinnegan", "cli", false); await k.Assistant.Ask("rinnegan off", "cli", false); Assert.False(k.Assistant.Mangekyo); Assert.False(k.Assistant.Eternal); Assert.False(k.Assistant.Rinnegan); Assert.False(Offered()); Assert.Equal(0, _mind.Calls);
     }
 
     [Theory]
